@@ -4343,7 +4343,7 @@ dependencies = [
 
 [[package]]
 name = "tabella"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "argon2",
  "base64 0.23.1",
