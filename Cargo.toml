@@ -11,7 +11,7 @@ repository = "https://github.com/KaikSelhorst/tabella"
 [dependencies]
 argon2 = "0.6.0"
 base64 = "0.23.1"
-calamine = { version = "0.37.0", default-features = false }
+calamine = { version = "0.38.0", default-features = false }
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
 csv = "1"
 dirs = { version = "7.0.0", default-features = false }
