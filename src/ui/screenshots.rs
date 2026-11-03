@@ -1941,6 +1941,17 @@ fn screenshots() {
         .unwrap()
         .save(format!("{dir}/palette.png"))
         .unwrap();
+    // Commands with a long description: cut to what the name leaves.
+    harness.state_mut().dialog = Some(crate::app::Dialog::Palette(crate::app::Palette {
+        query: "re".into(),
+        ..Default::default()
+    }));
+    harness.run();
+    harness
+        .render()
+        .unwrap()
+        .save(format!("{dir}/palette-commands.png"))
+        .unwrap();
     harness.state_mut().dialog = None;
 
     harness.state_mut().active = 0;

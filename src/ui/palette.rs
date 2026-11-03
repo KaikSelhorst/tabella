@@ -614,7 +614,7 @@ fn result_row(painter: &egui::Painter, rect: egui::Rect, it: &Item, selected: bo
         egui::FontId::new(14.0, theme::icon_family()),
         ic,
     );
-    painter.text(
+    let label = painter.text(
         egui::pos2(rect.left() + 36.0, mid),
         egui::Align2::LEFT_CENTER,
         &it.label,
@@ -625,13 +625,21 @@ fn result_row(painter: &egui::Painter, rect: egui::Rect, it: &Item, selected: bo
             t.muted_foreground
         },
     );
-    painter.text(
-        egui::pos2(rect.right() - 12.0, mid),
-        egui::Align2::RIGHT_CENTER,
-        &it.detail,
+    // In what the label leaves, cut with "…": a long one would run over the label and out of
+    // the dialog.
+    let room = rect.right() - 12.0 - (label.right() + 16.0);
+    if room <= 0.0 || it.detail.is_empty() {
+        return;
+    }
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        it.detail.clone(),
         egui::FontId::proportional(12.0),
         t.subtle,
     );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+    let detail = painter.layout_job(job);
+    let at = egui::pos2(rect.right() - 12.0 - detail.size().x, mid - detail.size().y / 2.0);
+    painter.galley(at, detail, t.subtle);
 }
 
 #[cfg(test)]
