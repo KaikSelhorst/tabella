@@ -263,6 +263,9 @@ without a keyring, tabella asks for a master password the first time it needs to
 - Saved connections move up and down within their group (right-click a card in the welcome
   screen, or the "…" menu next to the open connection); the pencil on a welcome card edits it
   without connecting
+- Unix sockets on Linux: a host starting with `/` connects through one, as in psql (the folder
+  holding `.s.PGSQL.5432` for PostgreSQL, the socket file for MySQL); URLs with `?host=/path` or
+  `?socket=/path` fill it in
 
 </details>
 

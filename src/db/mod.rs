@@ -231,11 +231,27 @@ impl ConnConfig {
             && self.ssh == other.ssh
     }
 
+    /// A host starting with `/` is a Unix socket, as in psql: the folder holding
+    /// `.s.PGSQL.<port>` for Postgres, the socket file itself for MySQL.
+    pub fn socket(&self) -> Option<&str> {
+        let host = self.host.trim();
+        (self.kind != Kind::Sqlite && host.starts_with('/')).then_some(host)
+    }
+
+    /// `host:port` for display; a MySQL socket has no port (a Postgres one picks the file by it).
+    pub fn host_port(&self) -> String {
+        match self.socket() {
+            Some(path) if self.kind == Kind::MySql => path.to_owned(),
+            _ => format!("{}:{}", self.host, self.port),
+        }
+    }
+
     /// Whether traffic to this host stays on the machine (no need for TLS).
     /// An address, not a name starting like one: `127.example.com` can be anywhere.
     pub fn is_local(&self) -> bool {
         let host = self.host.trim();
         matches!(host, "localhost" | "")
+            || self.socket().is_some()
             || host
                 .strip_prefix('[')
                 .and_then(|h| h.strip_suffix(']'))
@@ -463,8 +479,14 @@ fn my_opts(cfg: &ConnConfig, via: Option<u16>) -> mysql::OptsBuilder {
     } else {
         cfg.host.clone()
     };
+    let socket = via.is_none().then(|| cfg.socket()).flatten();
     let mut b = mysql::OptsBuilder::new()
-        .ip_or_hostname(Some(host))
+        .ip_or_hostname(Some(if socket.is_some() {
+            "localhost".into()
+        } else {
+            host
+        }))
+        .socket(socket)
         .tcp_port(via.unwrap_or(cfg.port))
         .user(Some(cfg.user.clone()))
         .pass(Some(cfg.password.to_string()))
@@ -475,7 +497,8 @@ fn my_opts(cfg: &ConnConfig, via: Option<u16>) -> mysql::OptsBuilder {
     if !cfg.database.is_empty() {
         b = b.db_name(Some(cfg.database.clone()));
     }
-    if cfg.ssl {
+    // A socket never leaves the machine, and the server doesn't offer TLS on it.
+    if cfg.ssl && socket.is_none() {
         // Through the tunnel the client only knows 127.0.0.1, so it can't check the server's name
         // (the driver can't connect to one address and verify another, as Postgres does): the
         // certificate must still come from a trusted CA, but may name any host. Without this the
@@ -592,7 +615,7 @@ impl Conn {
         match cfg.kind {
             Kind::Postgres => {
                 let mut c = postgres::Config::new();
-                c.host(&cfg.host)
+                c.host(cfg.host.trim())
                     .port(via.unwrap_or(cfg.port))
                     .user(&cfg.user)
                     .password(cfg.password.as_bytes())
@@ -605,7 +628,13 @@ impl Conn {
                     // Through the tunnel: TCP goes to localhost, TLS still checks the real name.
                     c.hostaddr(std::net::IpAddr::from([127, 0, 0, 1]));
                 }
-                let client = if cfg.ssl {
+                // Paths go to a Unix socket (the driver tells them apart by the leading `/`),
+                // where the server doesn't offer TLS.
+                let socket = via.is_none() && cfg.socket().is_some();
+                let client = if socket {
+                    c.ssl_mode(postgres::config::SslMode::Disable);
+                    c.connect(postgres::NoTls)
+                } else if cfg.ssl {
                     c.ssl_mode(postgres::config::SslMode::Require);
                     c.connect(tls::postgres_connector(cfg.ssl_insecure))
                 } else {

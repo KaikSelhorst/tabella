@@ -140,9 +140,13 @@ fn mysql_plan(
         return Err(BackupError::OptionLikeName);
     }
     let port = cfg.port.to_string();
-    let mut args: Vec<String> = ["-h", &cfg.host, "-P", &port, "-u", &cfg.user]
-        .map(String::from)
-        .to_vec();
+    // `-h` would take a socket's path for a host name.
+    let mut args: Vec<String> = match cfg.socket() {
+        Some(path) => vec![format!("--socket={path}"), "-u".into(), cfg.user.clone()],
+        None => ["-h", &cfg.host, "-P", &port, "-u", &cfg.user]
+            .map(String::from)
+            .to_vec(),
+    };
     args.extend(mysql_tls(tls, flavor));
     args.extend(tail);
     // Last, where the tools look for it.
@@ -257,12 +261,14 @@ pub fn run(cfg: &ConnConfig, op: Op, file: &Path) -> Result<String, BackupError>
         program,
         client: cfg.kind.label(),
     })?;
-    let roots = if cfg.ssl && !cfg.ssl_insecure {
+    // As in the app: a Unix socket stays on the machine and has no TLS.
+    let ssl = cfg.ssl && cfg.socket().is_none();
+    let roots = if ssl && !cfg.ssl_insecure {
         Some(trusted_roots()?)
     } else {
         None
     };
-    let tls = match (&roots, cfg.ssl) {
+    let tls = match (&roots, ssl) {
         (Some(ca), _) => Tls::Verified { ca },
         (None, true) => Tls::Unverified,
         (None, false) => Tls::Off,
@@ -459,6 +465,31 @@ mod tests {
         ));
         // The database stays last, where the tools look for it.
         assert_eq!(mysql.last().map(String::as_str), Some("shop"));
+    }
+
+    #[test]
+    fn unix_sockets_reach_the_tools() {
+        let mut pg = cfg(Kind::Postgres);
+        pg.host = "/var/run/postgresql".into();
+        let args = plan(&pg, Tool::PgDump, Path::new("a.dump"), &Tls::Off, Flavor::MySql)
+            .unwrap()
+            .0;
+        assert!(
+            args.windows(2).any(|w| w == ["-h", "/var/run/postgresql"]),
+            "{args:?}"
+        );
+
+        let mut my = cfg(Kind::MySql);
+        my.host = "/run/mysqld/mysqld.sock".into();
+        let args = plan(&my, Tool::MySqlDump, Path::new("a.sql"), &Tls::Off, Flavor::MySql)
+            .unwrap()
+            .0;
+        assert!(
+            args.contains(&"--socket=/run/mysqld/mysqld.sock".to_string()),
+            "{args:?}"
+        );
+        assert!(!args.iter().any(|a| a == "-h" || a == "-P"), "{args:?}");
+        assert_eq!(args.last().map(String::as_str), Some("shop"));
     }
 
     #[test]

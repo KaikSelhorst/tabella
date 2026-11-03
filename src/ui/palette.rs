@@ -204,7 +204,7 @@ impl App {
                 detail: {
                     let place = match c.kind {
                         crate::db::Kind::Sqlite => format!("SQLite · {}", c.database),
-                        _ => format!("{} · {}:{}", c.kind.label(), c.host, c.port),
+                        _ => format!("{} · {}", c.kind.label(), c.host_port()),
                     };
                     match c.group.trim() {
                         "" => place,

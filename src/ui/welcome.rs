@@ -214,7 +214,7 @@ fn connection_card(ui: &mut egui::Ui, c: &ConnConfig, room: (bool, bool)) -> Opt
     let address = if c.kind == Kind::Sqlite {
         c.database.clone()
     } else {
-        format!("{}@{}:{}{db}", c.user, c.host, c.port)
+        format!("{}@{}{db}", c.user, c.host_port())
     };
     let shown = one_line(ui, &address, FontId::proportional(12.0), t.subtle, text_width);
     let cut = shown.elided;

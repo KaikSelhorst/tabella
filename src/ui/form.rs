@@ -301,7 +301,11 @@ fn server_rows(ui: &mut egui::Ui, c: &mut ConnConfig, is_new: bool) {
     let was_local = c.is_local();
     let host = ui
         .add(TextEdit::singleline(&mut c.host).desired_width(FIELD_WIDTH))
-        .labelled_by(label.id);
+        .labelled_by(label.id)
+        .on_hover_text(match c.kind {
+            Kind::MySql => "Name or address. A path starting with / (e.g. /run/mysqld/mysqld.sock) connects through that Unix socket",
+            _ => "Name or address. A folder starting with / (e.g. /var/run/postgresql) connects through the Unix socket in it",
+        });
     // A new connection to another machine starts encrypted (and verified),
     // unless the user already chose otherwise for the previous host. Through
     // SSH the tunnel already encrypts.
@@ -309,10 +313,23 @@ fn server_rows(ui: &mut egui::Ui, c: &mut ConnConfig, is_new: bool) {
         c.ssl = !c.is_local();
     }
     ui.end_row();
-    let label = ui.label("Port");
-    ui.add(egui::DragValue::new(&mut c.port).range(1..=65535))
-        .labelled_by(label.id);
-    ui.end_row();
+    let socket = c.socket().is_some();
+    if socket {
+        ui.label("");
+        let note = match c.kind {
+            // The port names the socket file: .s.PGSQL.5432.
+            Kind::Postgres => "Unix socket: the port picks the file in the folder",
+            _ => "Unix socket: no port, no TLS",
+        };
+        ui.label(egui::RichText::new(note).size(12.0).color(theme::tokens().subtle));
+        ui.end_row();
+    }
+    if !(socket && c.kind == Kind::MySql) {
+        let label = ui.label("Port");
+        ui.add(egui::DragValue::new(&mut c.port).range(1..=65535))
+            .labelled_by(label.id);
+        ui.end_row();
+    }
     let label = ui.label("User");
     ui.add(TextEdit::singleline(&mut c.user).desired_width(FIELD_WIDTH))
         .labelled_by(label.id);
@@ -333,6 +350,10 @@ fn server_rows(ui: &mut egui::Ui, c: &mut ConnConfig, is_new: bool) {
     )
     .labelled_by(label.id);
     ui.end_row();
+    // A socket never leaves the machine, and the servers don't offer TLS on it.
+    if socket {
+        return;
+    }
     ui.label("SSL/TLS");
     ui.checkbox(&mut c.ssl, "Encrypted connection");
     ui.end_row();
@@ -485,6 +506,18 @@ struct FormClicks {
     test: bool,
 }
 
+/// Why a host that is a Unix socket's path can't be used here.
+fn socket_problem(cfg: &ConnConfig) -> Option<&'static str> {
+    cfg.socket()?;
+    if cfg!(windows) {
+        Some("Unix sockets only work on Linux: give a host name")
+    } else if cfg.ssh.is_some() {
+        Some("An SSH tunnel can't reach a Unix socket: give a host name")
+    } else {
+        None
+    }
+}
+
 /// Save (or what is missing to save), Cancel and Test connection.
 fn form_buttons(ui: &mut egui::Ui, cfg: &ConnConfig, duplicate: bool, testing: bool) -> FormClicks {
     let t = theme::tokens();
@@ -499,6 +532,7 @@ fn form_buttons(ui: &mut egui::Ui, cfg: &ConnConfig, duplicate: bool, testing: b
                 .ssh
                 .as_ref()
                 .is_none_or(|s| !s.host.trim().is_empty() && !s.user.trim().is_empty());
+            let socket = socket_problem(cfg);
             // Say what is missing instead of just greying the button out.
             let missing = if cfg.name.trim().is_empty() {
                 Some("Give the connection a name")
@@ -509,6 +543,8 @@ fn form_buttons(ui: &mut egui::Ui, cfg: &ConnConfig, duplicate: bool, testing: b
                 Some("")
             } else if !ssh_ok {
                 Some("Fill in the SSH user and server")
+            } else if socket.is_some() {
+                socket
             } else {
                 None
             };
@@ -521,7 +557,10 @@ fn form_buttons(ui: &mut egui::Ui, cfg: &ConnConfig, duplicate: bool, testing: b
                 .clicked();
             clicks.cancel = ui.add(theme::outline_button("Cancel")).clicked();
             if ui
-                .add_enabled(!testing && ssh_ok, theme::outline_button("Test connection"))
+                .add_enabled(
+                    !testing && ssh_ok && socket.is_none(),
+                    theme::outline_button("Test connection"),
+                )
                 .on_hover_text("Connects without saving, to check host, port, user and password")
                 .clicked()
             {

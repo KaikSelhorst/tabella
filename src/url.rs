@@ -39,13 +39,8 @@ pub fn apply(cfg: &mut ConnConfig, url: &str) -> Result<(), String> {
         Some((u, h)) => (Some(u), h),
         None => (None, authority),
     };
-    let (host, port) = split_host_port(hostport)?;
-    if host.is_empty() {
-        return Err("URL without a host".into());
-    }
-
+    let (mut host, port) = split_host_port(hostport)?;
     let mut next = ConnConfig::new(kind);
-    next.host = host;
     next.port = port.unwrap_or(kind.default_port());
     if let Some(u) = userinfo {
         let (user, pass) = u.split_once(':').unwrap_or((u, ""));
@@ -55,7 +50,8 @@ pub fn apply(cfg: &mut ConnConfig, url: &str) -> Result<(), String> {
     next.database = decode(database.trim_end_matches('/'))?;
     for pair in query.split('&').filter(|p| !p.is_empty()) {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        let v = decode(v)?.to_ascii_lowercase();
+        let raw = decode(v)?;
+        let v = raw.to_ascii_lowercase();
         match k.to_ascii_lowercase().as_str() {
             // libpq's "require" skips the certificate check, but cloud providers hand out URLs
             // with it as the secure choice: the certificate is checked here too. A server with
@@ -67,9 +63,16 @@ pub fn apply(cfg: &mut ConnConfig, url: &str) -> Result<(), String> {
                 _ => (next.ssl, next.ssl_insecure) = (false, false),
             },
             "ssl" | "tls" => next.ssl = matches!(v.as_str(), "true" | "1" | "yes"),
+            // A Unix socket: libpq's `host=/var/run/postgresql`, or `socket=` as MySQL tools
+            // write it. It goes in the host field, which takes a path for one.
+            "host" | "socket" if raw.starts_with('/') => host = raw,
             _ => {}
         }
     }
+    if host.is_empty() {
+        return Err("URL without a host".into());
+    }
+    next.host = host;
 
     cfg.kind = next.kind;
     cfg.host = next.host;
@@ -177,6 +180,25 @@ mod tests {
         apply(&mut c, "SQLITE:dev.db").unwrap();
         assert_eq!(c.database, "dev.db");
         assert!(apply(&mut c, "sqlite://").is_err());
+    }
+
+    #[test]
+    fn unix_sockets_go_in_the_host() {
+        let c = parse("postgresql:///shop?host=/var/run/postgresql");
+        assert_eq!(
+            (c.host.as_str(), c.database.as_str()),
+            ("/var/run/postgresql", "shop")
+        );
+        assert_eq!(c.socket(), Some("/var/run/postgresql"));
+        let c = parse("postgres://me@%2Frun%2FPostgreSQL:5433/shop");
+        assert_eq!(
+            (c.host.as_str(), c.port),
+            ("/run/PostgreSQL", 5433),
+            "the path keeps its case"
+        );
+        let c = parse("mysql://root@localhost/shop?socket=/run/mysqld/mysqld.sock");
+        assert_eq!(c.socket(), Some("/run/mysqld/mysqld.sock"));
+        assert!(c.is_local() && !c.ssl);
     }
 
     /// Whatever gets pasted into the URL field: an error at worst.

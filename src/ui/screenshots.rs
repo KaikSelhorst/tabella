@@ -2486,6 +2486,17 @@ fn screenshots() {
         .save(format!("{dir}/form-test.png"))
         .unwrap();
     harness.state_mut().connections.conn_test = None;
+    // A Unix socket in the host: no TLS rows, and MySQL has no port.
+    {
+        let form = harness.state_mut().connections.form.as_mut().unwrap();
+        form.cfg.host = "/run/mysqld/mysqld.sock".into();
+    }
+    harness.run();
+    harness
+        .render()
+        .unwrap()
+        .save(format!("{dir}/form-socket.png"))
+        .unwrap();
     {
         let form = harness.state_mut().connections.form.as_mut().unwrap();
         form.cfg.kind = Kind::Sqlite;
