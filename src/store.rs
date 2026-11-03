@@ -92,9 +92,14 @@ pub fn load<T: DeserializeOwned + Serialize + Default>(name: &str) -> Loaded<T> 
 /// the next save would otherwise replace the only copy of the user's data.
 pub fn load_at<T: DeserializeOwned + Serialize + Default>(path: &Path) -> Loaded<T> {
     let problem = match std::fs::read_to_string(path) {
-        Ok(text) => match serde_json::from_str(&text) {
-            Ok(value) => {
-                remember(path, &value);
+        Ok(text) => match serde_json::from_str::<Value>(&text)
+            .and_then(|raw| T::deserialize(&raw).map(|v| (raw, v)))
+        {
+            // The file as it is, not as this version would write it: an older version's file
+            // (a field missing, a null where a default goes) would otherwise look changed by
+            // another window on the next save, and be merged instead of written.
+            Ok((raw, value)) => {
+                bases().insert(path.to_path_buf(), raw);
                 return Loaded { value, warning: None };
             }
             Err(e) => StoreError::Json(e),
@@ -192,11 +197,15 @@ pub fn sync_with<T: Serialize + DeserializeOwned>(
         write_private(path, &json)?;
     }
     // A file this version can't read back (written by a newer one) isn't adopted: the window
-    // keeps its own, and its next save again applies only its own changes.
-    if let Ok(adopted) = T::deserialize(&merged) {
-        *value = adopted;
+    // keeps its own, and its next save again applies only its own changes. Otherwise the base
+    // is what the file now holds, as it is (see `load_at`).
+    match T::deserialize(&merged) {
+        Ok(adopted) => {
+            *value = adopted;
+            bases().insert(path.to_path_buf(), merged);
+        }
+        Err(_) => remember(path, &*value),
     }
-    remember(path, &*value);
     Ok(())
 }
 
@@ -361,6 +370,19 @@ fn merge_lists(base: &[Value], ours: &[Value], theirs: &[Value]) -> Vec<Value> {
         if b.get(&k) != Some(v) {
             out.push(v.clone());
         }
+    }
+    // The order is the other window's, unless only this one changed it (e.g. "Move down"): then
+    // it is ours, with what the other added at the end.
+    let order = |list: &[Value]| -> Vec<String> {
+        list.iter()
+            .map(item_key)
+            .filter(|k| b.contains_key(k) && o.contains_key(k) && theirs.iter().any(|t| item_key(t) == *k))
+            .collect()
+    };
+    let base_order = order(base);
+    if order(ours) != base_order && order(theirs) == base_order {
+        let at: HashMap<String, usize> = ours.iter().enumerate().map(|(i, v)| (item_key(v), i)).collect();
+        out.sort_by_key(|v| at.get(&item_key(v)).copied().unwrap_or(usize::MAX));
     }
     out
 }
@@ -537,6 +559,44 @@ mod tests {
             merge(&base, &ours, &theirs),
             json!({"zoom": 1.5, "light": true, "tags": [["s", "t3"], ["s", "t1"], ["s", "t2"]]})
         );
+    }
+
+    #[test]
+    fn a_reorder_here_survives_a_change_there() {
+        use serde_json::json;
+        let base = json!([{"id": "a"}, {"id": "b"}, {"id": "c"}]);
+        // This window moved a down; the other changed c and added d.
+        let ours = json!([{"id": "b"}, {"id": "a"}, {"id": "c"}]);
+        let theirs = json!([{"id": "a"}, {"id": "b"}, {"id": "c", "x": 1}, {"id": "d"}]);
+        assert_eq!(
+            merge(&base, &ours, &theirs),
+            json!([{"id": "b"}, {"id": "a"}, {"id": "c", "x": 1}, {"id": "d"}])
+        );
+        // Both reordered: the other window's order wins.
+        let theirs = json!([{"id": "c"}, {"id": "a"}, {"id": "b"}]);
+        assert_eq!(merge(&base, &ours, &theirs), theirs);
+    }
+
+    /// A file an older version wrote (here: a field missing) is still this window's own until
+    /// another one changes it: a reorder is written as is, not merged into the old order.
+    #[test]
+    fn an_older_file_is_not_taken_for_another_window() {
+        #[derive(Serialize, serde::Deserialize, Default, Clone, Debug, PartialEq)]
+        struct Item {
+            id: String,
+            #[serde(default)]
+            group: String,
+        }
+        let dir = temp_dir("older");
+        let file = dir.join("connections.json");
+        std::fs::write(&file, r#"[{"id": "a"}, {"id": "b", "group": ""}]"#).unwrap();
+        let mut list: Vec<Item> = load_at(&file).value;
+        list.swap(0, 1);
+        sync_at(&file, &mut list).unwrap();
+        assert_eq!(list.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["b", "a"]);
+        let on_disk: Vec<Item> = load_at(&file).value;
+        assert_eq!(on_disk, list);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
