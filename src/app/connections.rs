@@ -70,6 +70,25 @@ impl App {
         }
     }
 
+    /// Swaps a connection with its neighbour in the same group (the lists show it grouped).
+    pub fn move_connection(&mut self, id: &str, up: bool) {
+        let saved = &mut self.connections.saved;
+        let Some(i) = saved.iter().position(|c| c.id == id) else {
+            return;
+        };
+        let group = saved[i].group.trim().to_owned();
+        let same = |c: &ConnConfig| c.group.trim() == group;
+        let other = if up {
+            saved[..i].iter().rposition(same)
+        } else {
+            saved[i + 1..].iter().position(same).map(|j| i + 1 + j)
+        };
+        if let Some(j) = other {
+            saved.swap(i, j);
+            self.save_connections();
+        }
+    }
+
     pub fn delete_connection(&mut self, id: &str) {
         let Some(i) = self.connections.saved.iter().position(|c| c.id == id) else {
             return;

@@ -260,6 +260,9 @@ without a keyring, tabella asks for a master password the first time it needs to
   (SQLite can't do it)
 - The tab bar scrolls (including with the mouse wheel), follows the active tab and lists all
   tabs when they don't fit
+- Saved connections move up and down within their group (right-click a card in the welcome
+  screen, or the "…" menu next to the open connection); the pencil on a welcome card edits it
+  without connecting
 
 </details>
 

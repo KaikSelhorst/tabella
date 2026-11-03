@@ -195,6 +195,93 @@ fn the_pencil_on_a_welcome_card_edits_the_connection() {
 }
 
 #[test]
+fn move_down_on_a_welcome_card_reorders_the_connections() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 760.0))
+        .build_eframe(|cc| {
+            super::theme::apply(&cc.egui_ctx);
+            let mut app = fake_app(&cc.egui_ctx);
+            app.session = None;
+            app.tabs.clear();
+            for name in ["second", "third"] {
+                let mut c = ConnConfig::new(Kind::Postgres);
+                c.id = name.into();
+                c.name = name.into();
+                app.connections.saved.push(c);
+            }
+            app
+        });
+    harness.run();
+    let names = |h: &Harness<'_, App>| {
+        h.state()
+            .connections
+            .saved
+            .iter()
+            .map(|c| c.name.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&harness), ["dev", "second", "third"]);
+    let card = egui::pos2(700.0, 266.0);
+    harness.hover_at(card);
+    harness.step();
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos: card,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.step();
+    }
+    harness.run();
+    {
+        use egui_kittest::kittest::Queryable;
+        harness.get_by_label("Move down").click();
+    }
+    harness.run();
+    assert_eq!(names(&harness), ["second", "dev", "third"]);
+}
+
+/// The open connection moves from the "…" menu next to the list.
+#[test]
+fn move_down_in_the_sidebar_reorders_the_connections() {
+    use egui_kittest::kittest::Queryable;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 760.0))
+        .build_eframe(|cc| {
+            super::theme::apply(&cc.egui_ctx);
+            let mut app = fake_app(&cc.egui_ctx);
+            for name in ["second", "third"] {
+                let mut c = ConnConfig::new(Kind::Postgres);
+                c.id = name.into();
+                c.name = name.into();
+                app.connections.saved.push(c);
+            }
+            app
+        });
+    harness.run();
+    let names = |h: &Harness<'_, App>| {
+        h.state()
+            .connections
+            .saved
+            .iter()
+            .map(|c| c.name.clone())
+            .collect::<Vec<_>>()
+    };
+    harness.get_by_label("Connection actions").click();
+    harness.run();
+    harness.get_by_label("Move down").click();
+    harness.run();
+    assert_eq!(names(&harness), ["second", "dev", "third"]);
+    // And back up.
+    harness.get_by_label("Connection actions").click();
+    harness.run();
+    harness.get_by_label("Move up").click();
+    harness.run();
+    assert_eq!(names(&harness), ["dev", "second", "third"]);
+}
+
+#[test]
 fn dragging_a_tab_along_its_strip_reorders_it() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 760.0))

@@ -252,3 +252,47 @@ fn a_new_database_file_never_replaces_one() {
     assert!(create_database_file(&path).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn connections_move_within_their_group() {
+    let (mut app, dir) = app_in("move");
+    for (name, group) in [("a", ""), ("prod-1", "prod"), ("b", ""), ("prod-2", "prod")] {
+        let mut c = postgres(name, "");
+        c.group = group.into();
+        app.store_connection(c);
+    }
+    let id = |app: &App, name: &str| {
+        app.connections
+            .saved
+            .iter()
+            .find(|c| c.name == name)
+            .unwrap()
+            .id
+            .clone()
+    };
+    let names = |app: &App| {
+        app.connections
+            .saved
+            .iter()
+            .map(|c| c.name.clone())
+            .collect::<Vec<_>>()
+    };
+
+    // Past the other group's connection, to the previous one of its own.
+    app.move_connection(&id(&app, "b"), true);
+    assert_eq!(names(&app), ["b", "prod-1", "a", "prod-2"]);
+    app.move_connection(&id(&app, "prod-1"), false);
+    assert_eq!(names(&app), ["b", "prod-2", "a", "prod-1"]);
+    // Already first or last in its group: nothing moves.
+    app.move_connection(&id(&app, "b"), true);
+    app.move_connection(&id(&app, "prod-1"), false);
+    assert_eq!(names(&app), ["b", "prod-2", "a", "prod-1"]);
+
+    let again = reopen(&dir);
+    assert_eq!(
+        names(&again),
+        ["b", "prod-2", "a", "prod-1"],
+        "the order is saved"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

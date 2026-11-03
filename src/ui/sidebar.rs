@@ -121,9 +121,22 @@ impl App {
         let mut connect = None;
         let mut edit = None;
         let mut delete = None;
+        let mut moved = None;
         let mut add = false;
         let mut manual: Option<bool> = None;
         let session_manual = self.session.as_ref().map(|s| s.txn.manual);
+        // Whether the open connection can move up and down within its group.
+        let room = current
+            .and_then(|i| {
+                crate::db::by_group(&self.connections.saved)
+                    .into_iter()
+                    .find_map(|(_, idx)| {
+                        idx.iter()
+                            .position(|&x| x == i)
+                            .map(|n| (n > 0, n + 1 < idx.len()))
+                    })
+            })
+            .unwrap_or_default();
 
         // Right to left inside one row: the menu button first, then the combo box fills what is
         // left. (Without the row, the layout would center itself in the whole panel height.)
@@ -150,6 +163,17 @@ impl App {
                             edit = current;
                             ui.close();
                         }
+                        // Here, not in a right-click menu inside the list: egui keeps one popup
+                        // open at a time, so such a menu would close the list (and itself).
+                        if ui.add_enabled(room.0, egui::Button::new("Move up")).clicked() {
+                            moved = current.map(|i| (i, true));
+                            ui.close();
+                        }
+                        if ui.add_enabled(room.1, egui::Button::new("Move down")).clicked() {
+                            moved = current.map(|i| (i, false));
+                            ui.close();
+                        }
+                        ui.separator();
                         if ui.button("Delete").clicked() {
                             delete = current;
                             ui.close();
@@ -186,16 +210,6 @@ impl App {
                                     connect = Some(i);
                                     ui.close();
                                 }
-                                r.context_menu(|ui| {
-                                    if ui.button("Edit").clicked() {
-                                        edit = Some(i);
-                                        ui.close();
-                                    }
-                                    if ui.button("Delete").clicked() {
-                                        delete = Some(i);
-                                        ui.close();
-                                    }
-                                });
                             }
                         }
                         if !self.connections.saved.is_empty() {
@@ -238,6 +252,9 @@ impl App {
         }
         if let Some(id) = delete.map(|i| self.connections.saved[i].id.clone()) {
             self.delete_connection(&id);
+        }
+        if let Some((id, up)) = moved.map(|(i, up)| (self.connections.saved[i].id.clone(), up)) {
+            self.move_connection(&id, up);
         }
         if let Some(on) = manual {
             self.set_manual_commit(on);

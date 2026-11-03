@@ -34,6 +34,7 @@ impl App {
         let mut connect = None;
         let mut edit = None;
         let mut delete = None;
+        let mut moved = None;
         let mut new_conn = false;
         let mut open_palette = false;
         let mut new_sql = false;
@@ -56,12 +57,14 @@ impl App {
                             ui.add_space(4.0);
                             ui.label(RichText::new(group).small().color(t.subtle));
                         }
-                        for i in indexes {
+                        for (n, &i) in indexes.iter().enumerate() {
                             let c = &self.connections.saved[i];
-                            match connection_card(ui, c) {
+                            let room = (n > 0, n + 1 < indexes.len());
+                            match connection_card(ui, c, room) {
                                 Some(CardAction::Connect) => connect = Some(c.id.clone()),
                                 Some(CardAction::Edit) => edit = Some(c.clone()),
                                 Some(CardAction::Delete) => delete = Some(c.id.clone()),
+                                Some(CardAction::Move { up }) => moved = Some((c.id.clone(), up)),
                                 None => {}
                             }
                             ui.add_space(6.0);
@@ -134,6 +137,9 @@ impl App {
         if let Some(id) = delete {
             self.delete_connection(&id);
         }
+        if let Some((id, up)) = moved {
+            self.move_connection(&id, up);
+        }
         if new_conn {
             self.connections.form = Some(ConnForm {
                 editing: None,
@@ -153,6 +159,7 @@ enum CardAction {
     Connect,
     Edit,
     Delete,
+    Move { up: bool },
 }
 
 /// One line of text cut with "…" to `width`, so a long host or file path stays inside the card.
@@ -163,8 +170,8 @@ fn one_line(ui: &egui::Ui, text: &str, font: FontId, color: egui::Color32, width
 }
 
 /// A saved connection: click to connect, the pencil (or right click) to edit it, which is the
-/// way to fix one that no longer connects.
-fn connection_card(ui: &mut egui::Ui, c: &ConnConfig) -> Option<CardAction> {
+/// way to fix one that no longer connects. `room`: whether it can move up and down in its group.
+fn connection_card(ui: &mut egui::Ui, c: &ConnConfig, room: (bool, bool)) -> Option<CardAction> {
     let t = theme::tokens();
     let width = CARD_WIDTH.min(ui.available_width());
     let (rect, r) = ui.allocate_exact_size(egui::vec2(width, 52.0), Sense::click());
@@ -252,6 +259,15 @@ fn connection_card(ui: &mut egui::Ui, c: &ConnConfig) -> Option<CardAction> {
             action = Some(CardAction::Edit);
             ui.close();
         }
+        if ui.add_enabled(room.0, egui::Button::new("Move up")).clicked() {
+            action = Some(CardAction::Move { up: true });
+            ui.close();
+        }
+        if ui.add_enabled(room.1, egui::Button::new("Move down")).clicked() {
+            action = Some(CardAction::Move { up: false });
+            ui.close();
+        }
+        ui.separator();
         if ui.button("Delete").clicked() {
             action = Some(CardAction::Delete);
             ui.close();
