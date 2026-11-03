@@ -312,6 +312,44 @@ pub enum TabKind {
     Dump(Box<DumpState>),
     /// "Compare structure" between two schemas or databases.
     Compare(Box<CompareState>),
+    /// Users and their privileges.
+    Users(Box<UsersState>),
+}
+
+/// "Users" tab: the accounts, or what one may do, and the dialog that changes them.
+#[derive(Default)]
+pub struct UsersState {
+    pub view: crate::users::UsersView,
+    pub dialog: Option<UserDialog>,
+    /// `(done, failed)` for the change on its way: what to say once its reply comes.
+    pub pending: Option<(String, String)>,
+    /// What the last change came to, until the next one.
+    pub outcome: Option<Result<String, String>>,
+}
+
+/// A change to users, being filled in or confirmed.
+pub enum UserDialog {
+    New(crate::users::NewUser),
+    Password {
+        account: crate::users::Account,
+        password: String,
+        confirm: String,
+    },
+    Grant {
+        account: crate::users::Account,
+        spec: crate::users::GrantSpec,
+        /// `ALL PRIVILEGES` instead of the ones ticked.
+        all: bool,
+    },
+    Revoke {
+        account: crate::users::Account,
+        sql: String,
+    },
+    /// Only after typing the name.
+    Drop {
+        account: crate::users::Account,
+        typed: String,
+    },
 }
 
 pub struct CompareState {

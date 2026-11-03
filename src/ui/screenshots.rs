@@ -968,6 +968,126 @@ fn screenshots() {
         state.sort_by_size = false;
     }
 
+    // Users: the list, a user's privileges, and the Grant dialog.
+    {
+        let rows = |rows: &[&[&str]]| -> crate::db::Rows {
+            rows.iter()
+                .map(|r| r.iter().map(|v| Some(v.to_string())).collect::<Vec<_>>())
+                .collect()
+        };
+        let list = QueryResult {
+            columns: [
+                "name",
+                "login",
+                "superuser",
+                "create_db",
+                "create_role",
+                "replication",
+                "connection_limit",
+                "valid_until",
+                "member_of",
+            ]
+            .map(String::from)
+            .to_vec(),
+            rows: rows(&[
+                &["postgres", "t", "t", "t", "t", "t", "", "", ""],
+                &[
+                    "reporting",
+                    "t",
+                    "f",
+                    "f",
+                    "f",
+                    "f",
+                    "10",
+                    "2027-01-01 00:00:00+00",
+                    "readers",
+                ],
+                &["shop_app", "t", "f", "f", "f", "f", "", "", ""],
+                &["readers", "f", "f", "f", "f", "f", "", "", ""],
+            ]),
+            ..Default::default()
+        };
+        let mut tab = Tab::new(5, "Users".into(), TabKind::Users(Box::default()));
+        tab.result = Some(list);
+        tab.selected = Some((1, 0));
+        let state = harness.state_mut();
+        state.tabs.push(tab);
+        state.active = 2;
+        harness.run();
+        harness
+            .render()
+            .unwrap()
+            .save(format!("{dir}/users.png"))
+            .unwrap();
+
+        let account = crate::users::Account {
+            name: "reporting".into(),
+            host: None,
+        };
+        let privileges = QueryResult {
+            columns: ["kind", "object", "privileges", "with_grant_option", "owner"]
+                .map(String::from)
+                .to_vec(),
+            rows: rows(&[
+                &["role", "readers", "MEMBER", "f", "f"],
+                &["database", "shop", "CONNECT, TEMPORARY", "f", "f"],
+                &["schema", "public", "USAGE", "f", "f"],
+                &["table", "public.customers", "SELECT", "f", "f"],
+                &["table", "public.orders", "INSERT, SELECT", "f", "f"],
+            ]),
+            ..Default::default()
+        };
+        {
+            let t = &mut harness.state_mut().tabs[2];
+            if let TabKind::Users(st) = &mut t.kind {
+                st.view = crate::users::UsersView::Privileges(account.clone());
+                st.outcome = Some(Ok("Granted to reporting".into()));
+            }
+            t.result = Some(privileges);
+            t.selected = Some((4, 2));
+        }
+        harness.run();
+        harness
+            .render()
+            .unwrap()
+            .save(format!("{dir}/users-privileges.png"))
+            .unwrap();
+
+        if let TabKind::Users(st) = &mut harness.state_mut().tabs[2].kind {
+            st.dialog = Some(crate::app::UserDialog::Grant {
+                account,
+                spec: crate::users::GrantSpec {
+                    scope: crate::users::Scope::AllTables("public".into()),
+                    privileges: vec!["SELECT", "INSERT"],
+                    grant_option: false,
+                    future: true,
+                },
+                all: false,
+            });
+        }
+        harness.run();
+        harness
+            .render()
+            .unwrap()
+            .save(format!("{dir}/users-grant.png"))
+            .unwrap();
+        if let TabKind::Users(st) = &mut harness.state_mut().tabs[2].kind {
+            st.dialog = Some(crate::app::UserDialog::New(crate::users::NewUser {
+                name: "analytics".into(),
+                password: "secret".into(),
+                confirm: "secret".into(),
+                ..crate::users::NewUser::new()
+            }));
+        }
+        harness.run();
+        harness
+            .render()
+            .unwrap()
+            .save(format!("{dir}/users-new.png"))
+            .unwrap();
+        harness.state_mut().tabs.pop();
+    }
+
     harness.state_mut().active = 1;
     harness.run();
     harness.render().unwrap().save(format!("{dir}/sql.png")).unwrap();

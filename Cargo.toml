@@ -22,6 +22,7 @@ fallible-iterator = "0.3"
 getrandom = "0.3"
 mysql = { version = "28.0.3", default-features = false, features = ["minimal", "rustls-tls-ring"] }
 postgres = { version = "0.19.14", default-features = false }
+postgres-protocol = { version = "0.6.12", default-features = false }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rust_xlsxwriter = "0.101.0"
 rustls = { version = "0.23.45", default-features = false, features = ["ring", "std", "tls12"] }

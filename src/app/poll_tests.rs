@@ -1290,3 +1290,83 @@ fn a_late_reply_does_not_replace_a_newer_one() {
     assert!(t.error.is_none(), "{:?}", t.error);
     assert!(!t.busy(), "the late reply still ends its job");
 }
+
+/// The "Users" tab lists the accounts; a change goes to the worker on its own (not as an editor
+/// statement: no history, which a MySQL password would end up in), and its outcome shows.
+#[test]
+fn user_changes_report_back_and_stay_out_of_the_history() {
+    let (s, jobs, replies) = fake_session(Kind::MySql);
+    let mut app = app_with(s);
+    app.library.history.clear();
+    app.open_users();
+    assert!(matches!(
+        jobs.try_recv(),
+        Ok(Job::Users {
+            view: crate::users::UsersView::List,
+            ..
+        })
+    ));
+    replies
+        .send(Reply::Rows {
+            tab: app.tabs[0].id,
+            res: Box::new(Ok(QueryResult::default())),
+            notice: None,
+        })
+        .unwrap();
+    app.poll();
+    let TabKind::Users(st) = &app.tabs[0].kind else {
+        panic!()
+    };
+    assert!(st.outcome.is_none(), "a plain refresh has nothing to say");
+
+    let create = "CREATE USER `app`@`%` IDENTIFIED BY 'pw'".to_string();
+    let s = app.session.as_ref().unwrap();
+    change_users(
+        &mut app.tabs[0],
+        s,
+        vec![create.clone()],
+        "app@% created".into(),
+        "Couldn't".into(),
+    );
+    let Ok(Job::UserAdmin { stmts, .. }) = jobs.try_recv() else {
+        panic!("expected the change")
+    };
+    assert_eq!(stmts, [create]);
+    replies
+        .send(Reply::Rows {
+            tab: app.tabs[0].id,
+            res: Box::new(Ok(QueryResult::default())),
+            notice: None,
+        })
+        .unwrap();
+    app.poll();
+    let TabKind::Users(st) = &app.tabs[0].kind else {
+        panic!()
+    };
+    assert_eq!(st.outcome, Some(Ok("app@% created".into())));
+    assert!(app.library.history.is_empty());
+
+    let s = app.session.as_ref().unwrap();
+    change_users(
+        &mut app.tabs[0],
+        s,
+        vec!["DROP USER x".into()],
+        "x dropped".into(),
+        "Couldn't drop x".into(),
+    );
+    replies
+        .send(Reply::Rows {
+            tab: app.tabs[0].id,
+            res: Box::new(Ok(QueryResult::default())),
+            notice: Some("Operation DROP USER failed".into()),
+        })
+        .unwrap();
+    app.poll();
+    let TabKind::Users(st) = &app.tabs[0].kind else {
+        panic!()
+    };
+    assert_eq!(
+        st.outcome,
+        Some(Err("Couldn't drop x: Operation DROP USER failed".into()))
+    );
+}

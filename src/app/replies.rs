@@ -67,10 +67,12 @@ impl App {
             }
             if t.stale(&reply, seq) {
                 // Its rows are old, but what it has to say (a kill refused) isn't.
-                if let Reply::Rows { notice: Some(n), .. } = reply {
+                if let Reply::Rows { notice, .. } = reply {
                     match &mut t.kind {
-                        TabKind::Activity(st) => st.kill_error = Some(n),
-                        _ => t.error = Some(n),
+                        TabKind::Activity(st) if notice.is_some() => st.kill_error = notice,
+                        TabKind::Users(st) => users_outcome(st, notice),
+                        _ if notice.is_some() => t.error = notice,
+                        _ => {}
                     }
                 }
                 continue;
@@ -505,10 +507,17 @@ fn on_rows(
                         st.kill_error = notice;
                     }
                 }
+                TabKind::Users(st) => {
+                    t.error = None;
+                    users_outcome(st, notice);
+                }
                 _ => t.error = notice,
             }
         }
         Err(e) => {
+            if let TabKind::Users(st) = &mut t.kind {
+                users_outcome(st, notice);
+            }
             let mut message = e.to_string();
             if let Some(sp) = &spot {
                 let _ = write!(message, " (line {}, column {})", sp.line, sp.column);
@@ -519,6 +528,17 @@ fn on_rows(
             }
             t.error = Some(message);
         }
+    }
+}
+
+/// How the "Users" tab's change went: its reply's notice is the failure, if any. A plain
+/// refresh (no change on its way) has nothing to say.
+fn users_outcome(st: &mut crate::app::UsersState, notice: Option<String>) {
+    if let Some((done, failed)) = st.pending.take() {
+        st.outcome = Some(match notice {
+            None => Ok(done),
+            Some(e) => Err(format!("{failed}: {e}")),
+        });
     }
 }
 

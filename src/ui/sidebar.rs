@@ -295,7 +295,8 @@ impl App {
             | TabKind::History(_)
             | TabKind::Script(_)
             | TabKind::Dump(_)
-            | TabKind::Compare(_) => None,
+            | TabKind::Compare(_)
+            | TabKind::Users(_) => None,
         });
         let starred = self.library.starred.get(&s.cfg.id).cloned().unwrap_or_default();
         let tree = Tree {

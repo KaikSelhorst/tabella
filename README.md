@@ -266,6 +266,11 @@ without a keyring, tabella asks for a master password the first time it needs to
 - Unix sockets on Linux: a host starting with `/` connects through one, as in psql (the folder
   holding `.s.PGSQL.5432` for PostgreSQL, the socket file for MySQL); URLs with `?host=/path` or
   `?socket=/path` fill it in
+- Users and privileges (`Ctrl+P` → "Users and privileges"): the accounts and roles, and what each
+  may do (per table, schema and database, and the roles it belongs to; MySQL's `SHOW GRANTS`).
+  Create users, change passwords, grant (one table, every table in a schema, also the ones
+  created later), revoke and drop, each showing its SQL first. Passwords are masked there and
+  never go to the history; PostgreSQL receives only a SCRAM hash, as with psql's `\password`
 
 </details>
 

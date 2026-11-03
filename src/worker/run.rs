@@ -318,6 +318,22 @@ impl<S: Fn(Reply)> Worker<'_, S> {
                     notice,
                 }
             }
+            Job::Users { tab, view } => Reply::Rows {
+                tab,
+                res: Box::new(conn.users_view(&view)),
+                notice: None,
+            },
+            Job::UserAdmin { tab, stmts, then } => {
+                let failed = stmts
+                    .iter()
+                    .find_map(|sql| run_user_sql(conn, &mut self.tx, self.pg, sql).err())
+                    .map(|e| e.to_string());
+                Reply::Rows {
+                    tab,
+                    res: Box::new(conn.users_view(&then)),
+                    notice: failed,
+                }
+            }
             Job::Kill {
                 tab,
                 id,

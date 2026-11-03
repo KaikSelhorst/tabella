@@ -571,6 +571,21 @@ impl App {
         }
     }
 
+    /// Opens (or focuses) the users and privileges tab.
+    pub fn open_users(&mut self) {
+        if let Some(i) = self.tabs.iter().position(|t| matches!(t.kind, TabKind::Users(_))) {
+            self.active = i;
+            return;
+        }
+        if self.session.is_none() {
+            return;
+        }
+        let i = self.push_tab("Users".into(), TabKind::Users(Box::default()));
+        if let Some(s) = &self.session {
+            refresh_users(&mut self.tabs[i], s);
+        }
+    }
+
     /// Opens (or focuses) a table tab showing only the rows matching `filter`.
     pub fn open_table_filtered(&mut self, schema: &str, table: &str, filter: String) {
         let existing = self

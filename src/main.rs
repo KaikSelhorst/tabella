@@ -38,6 +38,7 @@ mod tls;
 mod tunnel;
 mod ui;
 mod url;
+mod users;
 mod values;
 mod widths;
 mod worker;

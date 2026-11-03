@@ -239,3 +239,24 @@ impl Conn {
         Ok(())
     }
 }
+
+impl Conn {
+    /// The "Users" tab's list: the accounts, or what one of them may do.
+    pub fn users_view(&mut self, view: &crate::users::UsersView) -> DbResult<QueryResult> {
+        use crate::users::{self, UsersView};
+        let kind = self.kind();
+        if kind == Kind::Sqlite {
+            return Err(crate::sqlite::no_server("Users"));
+        }
+        match view {
+            UsersView::List => self.query(users::list_sql(kind)).or_else(|e| match kind {
+                // The extra columns are MySQL 5.7+; MariaDB's mysql.user lacks some.
+                Kind::MySql if e.to_string().contains("Unknown column") => {
+                    self.query(users::MYSQL_LIST_FALLBACK)
+                }
+                _ => Err(e),
+            }),
+            UsersView::Privileges(account) => self.query(&users::privileges_sql(kind, account)),
+        }
+    }
+}

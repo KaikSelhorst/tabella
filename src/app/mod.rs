@@ -29,9 +29,9 @@ use files::{MAX_CLOSED, saved_tab};
 pub use grid_events::handle_grid_event;
 use jobs::resolve_table;
 pub use jobs::{
-    cancel_dump, cancel_script, cancel_search, compare_script, copy_result, kill_session,
-    open_duplicate_form, open_insert_form, refresh_activity, reset_query_stats, start_compare, start_dump,
-    start_export, start_script, start_search, submit_insert, suggest_index,
+    cancel_dump, cancel_script, cancel_search, change_users, compare_script, copy_result, kill_session,
+    open_duplicate_form, open_insert_form, refresh_activity, refresh_users, reset_query_stats, start_compare,
+    start_dump, start_export, start_script, start_search, submit_insert, suggest_index,
 };
 use run::{LONG_JOB, request_count};
 pub use run::{
@@ -42,7 +42,7 @@ use tab::EXACT_COUNT_LIMIT;
 pub use tab::{
     ActivityState, Change, CompareState, DumpScope, DumpState, Edit, Editor, FieldMode, HistoryState,
     ImportForm, InsertField, ParamPrompt, Pinned, PreviewState, RunMode, ScriptState, SearchState, Split,
-    StatsView, StructState, Tab, TabKind, TableState, ValueCond, ValueFilter,
+    StatsView, StructState, Tab, TabKind, TableState, UserDialog, UsersState, ValueCond, ValueFilter,
 };
 pub use table_edit::{
     apply_value_filter, discard_changes, editable_mut, editable_ref, filter_by_value, has_unsaved,

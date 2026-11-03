@@ -206,6 +206,33 @@ pub fn refresh_activity(tab: &mut Tab, s: &Session) {
     tab.send_rows_job(s, Job::Activity { tab: id, view });
 }
 
+/// Lists the "Users" tab's view again.
+pub fn refresh_users(tab: &mut Tab, s: &Session) {
+    let TabKind::Users(st) = &tab.kind else {
+        return;
+    };
+    let job = Job::Users {
+        tab: tab.id,
+        view: st.view.clone(),
+    };
+    tab.send_rows_job(s, job);
+}
+
+/// Runs a change confirmed in the "Users" tab; `done` and `failed` say how it went.
+pub fn change_users(tab: &mut Tab, s: &Session, stmts: Vec<String>, done: String, failed: String) {
+    let TabKind::Users(st) = &mut tab.kind else {
+        return;
+    };
+    st.outcome = None;
+    st.pending = Some((done, failed));
+    let job = Job::UserAdmin {
+        tab: tab.id,
+        stmts,
+        then: st.view.clone(),
+    };
+    tab.send_rows_job(s, job);
+}
+
 /// Starts "Compare structure" with what the tab has chosen.
 pub fn start_compare(tab: &mut Tab, s: &Session, saved: &[ConnConfig]) {
     let TabKind::Compare(st) = &mut tab.kind else {

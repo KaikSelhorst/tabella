@@ -108,6 +108,19 @@ pub enum Job {
     ResetQueryStats {
         tab: u64,
     },
+    /// The "Users" tab's list (answers with `Reply::Rows`).
+    Users {
+        tab: u64,
+        view: crate::users::UsersView,
+    },
+    /// Statements from the "Users" tab's dialogs, one after another until one fails, then
+    /// `then` listed again; the failure comes as the reply's notice. Not kept in the history:
+    /// a MySQL password is in them.
+    UserAdmin {
+        tab: u64,
+        stmts: Vec<String>,
+        then: crate::users::UsersView,
+    },
     /// Cancel another session's statement (or close it), then list sessions again.
     Kill {
         tab: u64,
@@ -184,6 +197,8 @@ impl Job {
             | Job::ServerInfo { tab }
             | Job::ResetQueryStats { tab }
             | Job::Kill { tab, .. }
+            | Job::Users { tab, .. }
+            | Job::UserAdmin { tab, .. }
             | Job::Export { tab, .. }
             | Job::Preview { tab, .. }
             | Job::ColumnStats { tab, .. }
@@ -212,6 +227,7 @@ impl Job {
                 | Job::Fks { .. }
                 | Job::ServerInfo { .. }
                 | Job::Activity { .. }
+                | Job::Users { .. }
                 | Job::Kill { .. }
                 | Job::ResetQueryStats { .. }
                 | Job::Source { .. }
@@ -232,6 +248,7 @@ impl Job {
             | Job::Batch { .. }
             | Job::Import { .. }
             | Job::Admin { .. }
+            | Job::UserAdmin { .. }
             | Job::RunScript { .. }
             | Job::UseSchema(_) => true,
             // Listed one by one, so a new job has to be thought about here.
@@ -242,6 +259,7 @@ impl Job {
             | Job::Structure { .. }
             | Job::Explain { .. }
             | Job::Activity { .. }
+            | Job::Users { .. }
             | Job::SearchValue { .. }
             | Job::Fks { .. }
             | Job::Source { .. }
@@ -270,6 +288,7 @@ impl Job {
             Job::Query { .. }
             | Job::MoreRows { .. }
             | Job::Activity { .. }
+            | Job::Users { .. }
             | Job::Explain { .. }
             | Job::Preview { .. }
             | Job::Count { .. }
@@ -288,6 +307,7 @@ impl Job {
             | Job::Import { .. }
             | Job::RunScript { .. }
             | Job::Admin { .. }
+            | Job::UserAdmin { .. }
             | Job::Kill { .. }
             | Job::ResetQueryStats { .. }
             | Job::SearchValue { .. }
@@ -308,6 +328,8 @@ impl Job {
             | &Job::MoreRows { tab, .. }
             | &Job::Activity { tab, .. }
             | &Job::Kill { tab, .. }
+            | &Job::Users { tab, .. }
+            | &Job::UserAdmin { tab, .. }
             | &Job::ResetQueryStats { tab } => Reply::Rows {
                 tab,
                 res: Box::new(Err(err())),

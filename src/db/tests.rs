@@ -1333,3 +1333,127 @@ fn server_literals_read_back() {
         ],
     );
 }
+
+/// Create, grant, list, revoke, change the password and drop, as the "Users" tab does.
+fn users_round_trip(c: &mut Conn, kind: Kind, base: ConnConfig, scope: crate::users::Scope) {
+    use crate::users::{self, GrantSpec, NewUser, Password, UsersView};
+    let mut u = NewUser::new();
+    u.name = "tabella_itest_user".into();
+    u.password = "first-Pw1".into();
+    let account = u.account(kind);
+    // Left by a run that failed halfway.
+    if kind == Kind::Postgres {
+        let _ = c.query("DROP OWNED BY tabella_itest_user");
+    }
+    let _ = c.query(&users::drop_user(kind, &account));
+    c.query(&users::create_user(kind, &u, Password::Real(&u.password)).unwrap())
+        .unwrap();
+
+    let list = c.users_view(&UsersView::List).unwrap();
+    assert!(
+        list.rows
+            .iter()
+            .any(|r| r.first().flatten() == Some("tabella_itest_user")),
+        "listed"
+    );
+
+    let spec = GrantSpec {
+        scope,
+        privileges: vec!["SELECT", "INSERT"],
+        grant_option: false,
+        future: true,
+    };
+    for sql in users::grant(kind, &account, &spec) {
+        c.query(&sql).unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    let privileges = c.users_view(&UsersView::Privileges(account.clone())).unwrap();
+    // Postgres lists each table on its own row: each is revoked on its own.
+    let revokes: Vec<String> = privileges
+        .rows
+        .iter()
+        .filter_map(|r| {
+            let cells: Vec<Option<&str>> = r.iter().collect();
+            let text = cells.iter().flatten().copied().collect::<Vec<_>>().join(" ");
+            text.contains("INSERT")
+                .then(|| users::revoke(kind, &account, &cells))
+                .flatten()
+        })
+        .collect();
+    assert!(!revokes.is_empty(), "the grant shows up: {:?}", privileges.rows);
+    for revoke in revokes {
+        c.query(&revoke).unwrap_or_else(|e| panic!("{revoke}: {e}"));
+    }
+    let after = c.users_view(&UsersView::Privileges(account.clone())).unwrap();
+    assert!(
+        !after
+            .rows
+            .iter()
+            .any(|r| r.iter().flatten().any(|v| v.contains("INSERT"))),
+        "revoked: {:?}",
+        after.rows
+    );
+
+    // The new password logs in (Postgres stored only its SCRAM verifier).
+    c.query(&users::set_password(kind, &account, Password::Real("second-Pw2")).unwrap())
+        .unwrap();
+    let login = ConnConfig {
+        user: "tabella_itest_user".into(),
+        password: "second-Pw2".into(),
+        // MySQL: its rights to the database were just revoked. (Postgres' CONNECT is PUBLIC's.)
+        database: if kind == Kind::MySql {
+            String::new()
+        } else {
+            base.database.clone()
+        },
+        ..base
+    };
+    let mut as_user = Conn::connect(&login, None).expect("logs in with the new password");
+    drop(as_user.query("SELECT 1"));
+    drop(as_user);
+
+    if kind == Kind::Postgres {
+        // The default privileges hold it back: the server says so.
+        c.query("DROP OWNED BY tabella_itest_user").unwrap();
+    }
+    c.query(&users::drop_user(kind, &account)).unwrap();
+}
+
+#[test]
+#[ignore = "needs the test databases: docker compose --profile test up -d --wait"]
+fn postgres_users_round_trip() {
+    let cfg = ConnConfig {
+        password: "pw".into(),
+        database: "postgres".into(),
+        host: "127.0.0.1".into(),
+        port: 55432,
+        user: "postgres".into(),
+        ..ConnConfig::new(Kind::Postgres)
+    };
+    let mut c = Conn::connect(&cfg, None).unwrap();
+    // A schema of its own: a grant on every table in `public` would lock the tables the other
+    // tests are creating and dropping at the same time.
+    c.query("DROP SCHEMA IF EXISTS tabella_itest_users CASCADE")
+        .unwrap();
+    c.query("CREATE SCHEMA tabella_itest_users").unwrap();
+    c.query("CREATE TABLE tabella_itest_users.t (id serial PRIMARY KEY)")
+        .unwrap();
+    let scope = crate::users::Scope::AllTables("tabella_itest_users".into());
+    users_round_trip(&mut c, Kind::Postgres, cfg, scope);
+    c.query("DROP SCHEMA tabella_itest_users CASCADE").unwrap();
+}
+
+#[test]
+#[ignore = "needs the test databases: docker compose --profile test up -d --wait"]
+fn mysql_users_round_trip() {
+    let cfg = ConnConfig {
+        password: "pw".into(),
+        database: "test".into(),
+        host: "127.0.0.1".into(),
+        port: 53306,
+        user: "root".into(),
+        ..ConnConfig::new(Kind::MySql)
+    };
+    let mut c = Conn::connect(&cfg, None).unwrap();
+    let scope = crate::users::Scope::Database("test".into());
+    users_round_trip(&mut c, Kind::MySql, cfg, scope);
+}

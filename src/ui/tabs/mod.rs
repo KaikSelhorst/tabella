@@ -34,6 +34,7 @@ mod results;
 mod script;
 mod search;
 mod table;
+mod users;
 
 use activity::activity_tab;
 use compare::compare_tab;
@@ -126,6 +127,7 @@ fn tab_glyph(tab: &Tab, is_view: impl Fn(&str, &str) -> bool) -> &'static str {
         TabKind::Script(_) => icon::PLAY,
         TabKind::Dump(_) => icon::DOWNLOAD_SIMPLE,
         TabKind::Compare(_) => icon::GIT_DIFF,
+        TabKind::Users(_) => icon::USERS,
     }
 }
 
@@ -717,6 +719,7 @@ fn tab_body(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
         TabKind::Script(_) => script_tab(ui, tab, cx),
         TabKind::Dump(_) => dump_tab(ui, tab, cx),
         TabKind::Compare(_) => compare_tab(ui, tab, cx),
+        TabKind::Users(_) => users::users_tab(ui, tab, cx),
         TabKind::Diagram(_) => diagram_view(ui, tab, cx),
         TabKind::Design(_) => design_view(ui, tab, cx),
         TabKind::Structure(st) => {

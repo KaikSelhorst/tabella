@@ -18,6 +18,7 @@ const RECENT_BONUS: i32 = 40;
 #[derive(Clone)]
 enum Cmd {
     Activity,
+    Users,
     Theme,
     SystemTheme,
     RowLimit,
@@ -389,6 +390,12 @@ impl App {
                 cmd: Cmd::Activity,
             });
             items.push(Item {
+                icon: icon::USERS,
+                label: "Users and privileges".into(),
+                detail: "accounts, grants, passwords".into(),
+                cmd: Cmd::Users,
+            });
+            items.push(Item {
                 icon: icon::PLUGS,
                 label: "Disconnect".into(),
                 detail: String::new(),
@@ -452,6 +459,7 @@ impl App {
                 })
             }
             Cmd::Activity => self.open_activity(),
+            Cmd::Users => self.open_users(),
             Cmd::Theme => self.toggle_theme(ctx),
             Cmd::SystemTheme => self.toggle_system_theme(ctx),
             Cmd::RowLimit => self.cycle_row_limit(ctx),

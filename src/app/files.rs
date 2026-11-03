@@ -283,7 +283,8 @@ pub(super) fn saved_tab(t: &Tab) -> Option<SavedTab> {
         | TabKind::History(_)
         | TabKind::Script(_)
         | TabKind::Dump(_)
-        | TabKind::Compare(_) => None,
+        | TabKind::Compare(_)
+        | TabKind::Users(_) => None,
         TabKind::Sql(ed) => Some(SavedTab::Sql {
             text: ed.text.clone(),
             title: (t.renamed && ed.file.is_none()).then(|| t.title.clone()),
