@@ -99,7 +99,7 @@ fn collect(
     values: &[String],
 ) -> DbResult<()> {
     out.next_set();
-    out.columns = stmt.column_names().iter().map(|c| c.to_string()).collect();
+    out.columns = stmt.column_names().map(|c| c.to_string()).collect();
     out.rows.clear();
     out.truncated = false;
     let width = out.columns.len();

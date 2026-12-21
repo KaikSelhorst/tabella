@@ -1676,7 +1676,7 @@ pub(super) fn fk_dialog(ctx: &egui::Context, tab: &mut Tab, s: &Session) -> Opti
                             text.append(
                                 &format!("{key:<key_width$}"),
                                 0.0,
-                                egui::TextFormat::simple(mono.clone(), t.number),
+                                egui::TextFormat::simple(mono, t.number),
                             );
                             if let Some(l) = label {
                                 text.append(

@@ -9,6 +9,9 @@ use tokio_postgres_rustls::MakeRustlsConnect;
 /// TLS connector for PostgreSQL. With `accept_invalid` the certificate is not verified
 /// (like `sslmode=require`); otherwise it is checked against the Mozilla root store.
 pub fn postgres_connector(accept_invalid: bool) -> MakeRustlsConnect {
+    // ring lacks post-quantum key exchange (deprecated in rustls 0.23.48), but aws-lc-rs
+    // needs cmake/nasm for the mingw cross-build, and the mysql crate is on ring too.
+    #[allow(deprecated)]
     let provider = Arc::new(ring::default_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
