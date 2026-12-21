@@ -70,7 +70,7 @@ fn split(job: &LayoutJob) -> Vec<LayoutJob> {
         }
         let mut p = LayoutJob {
             text: job.text[start..end].to_owned(),
-            wrap: job.wrap.clone(),
+            wrap: job.wrap,
             sections: Vec::new(),
             break_on_newline: job.break_on_newline,
             halign: job.halign,
@@ -91,6 +91,7 @@ fn split(job: &LayoutJob) -> Vec<LayoutJob> {
                     } else {
                         0.0
                     },
+                    wrap_indent: s.wrap_indent,
                     byte_range: s.byte_range.start.saturating_sub(start)
                         ..s.byte_range.end.min(ByteIndex(end)).saturating_sub(start),
                     format: s.format.clone(),
@@ -121,7 +122,7 @@ mod tests {
             j
         };
         let text = "SELECT a, 'x'\n/* two\nlines */ FROM t\n\nWHERE id = :id;\n";
-        let cache = egui::Id::new("paragraphs_test");
+        let cache = egui::Id::unique("paragraphs_test");
         let mut ours = None;
         let mut theirs = None;
         frame(&mut |ui| {
@@ -173,7 +174,7 @@ mod tests {
     #[test]
     fn any_text_lays_out_like_egui() {
         let ctx = egui::Context::default();
-        let cache = egui::Id::new("paragraphs_any");
+        let cache = egui::Id::unique("paragraphs_any");
         let rows = |g: &Galley| {
             g.rows
                 .iter()

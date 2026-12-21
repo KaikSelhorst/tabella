@@ -8,7 +8,7 @@ const FILTER_MIN: f32 = 260.0;
 
 pub(super) fn table_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
     let s = cx.s;
-    let search_id = egui::Id::new(("table_search", tab.id));
+    let search_id = egui::Id::unique(("table_search", tab.id));
     // Ctrl+S / Ctrl+Z work on pending changes, unless a text field wants the keys.
     if !ui.ctx().egui_wants_keyboard_input() {
         let (save, undo) = ui.input_mut(|i| {
@@ -57,7 +57,7 @@ pub(super) fn table_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
             ui.horizontal(|ui| {
                 // Short of room: a narrower search box and icon-only buttons, so the filter keeps
                 // a usable width (decided from the full buttons' last measured width).
-                let full_id = egui::Id::new(("toolbar_right_full", tab_id));
+                let full_id = egui::Id::unique(("toolbar_right_full", tab_id));
                 let full_right = ui.data(|d| d.get_temp::<f32>(full_id)).unwrap_or(440.0);
                 let compact = ui.available_width() - 200.0 - 90.0 - full_right < FILTER_MIN;
                 // Search: the term in any column, on top of the WHERE filter.
@@ -101,7 +101,7 @@ pub(super) fn table_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
                 // The buttons on the right were measured last frame; the filter takes the rest.
                 // A guess here (instead of a measurement) made the row overflow, the panel grow,
                 // and the whole UI repaint forever.
-                let right_id = egui::Id::new(("toolbar_right", tab_id));
+                let right_id = egui::Id::unique(("toolbar_right", tab_id));
                 let right_w = ui.data(|d| d.get_temp::<f32>(right_id)).unwrap_or(440.0);
                 let w = (ui.available_width() - right_w - 8.0).max(120.0);
                 let r = ui.add(
@@ -297,7 +297,7 @@ pub(super) fn confirm_save(ctx: &egui::Context, tab: &mut Tab, s: &Session) {
     let (edits, deletes) = ts.change_counts();
     let stmts = ts.change_statements(k);
     let (mut go, mut cancel) = (false, false);
-    let modal = theme::modal(egui::Id::new(("confirm_save", tab.id)))
+    let modal = theme::modal(egui::Id::unique(("confirm_save", tab.id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(520.0);
@@ -387,7 +387,7 @@ pub(super) fn filters_menu(
         t.accent_text
     };
     let mut action = None;
-    let name_id = egui::Id::new(("filter_name", tab_id));
+    let name_id = egui::Id::unique(("filter_name", tab_id));
     ui.menu_button(theme::icon(icon::FUNNEL).size(15.0).color(color), |ui| {
         ui.set_width(340.0);
         ui.label(egui::RichText::new("SAVED FILTERS").size(12.0).color(t.subtle));
@@ -466,7 +466,7 @@ fn pager(
     let bar = egui::Frame::new()
         .fill(t.sidebar)
         .inner_margin(egui::Margin::symmetric(8, 2));
-    egui::Panel::bottom(egui::Id::new(("pager", tab_id)))
+    egui::Panel::bottom(egui::Id::unique(("pager", tab_id)))
         .frame(bar)
         .show(ui, |ui| {
             ui.spacing_mut().interact_size.y = 20.0;
@@ -534,8 +534,8 @@ fn toolbar_buttons(
     tab_id: u64,
 ) -> ToolbarButtons {
     let t = theme::tokens();
-    let right_id = egui::Id::new(("toolbar_right", tab_id));
-    let full_id = egui::Id::new(("toolbar_right_full", tab_id));
+    let right_id = egui::Id::unique(("toolbar_right", tab_id));
+    let full_id = egui::Id::unique(("toolbar_right_full", tab_id));
     let mut b = ToolbarButtons::default();
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let start = ui.cursor().right();

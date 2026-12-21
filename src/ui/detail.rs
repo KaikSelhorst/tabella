@@ -57,7 +57,7 @@ pub(crate) struct DetailCache {
 }
 
 pub(crate) fn cache_id(tab_id: u64) -> egui::Id {
-    egui::Id::new(("detail_cache", tab_id))
+    egui::Id::unique(("detail_cache", tab_id))
 }
 
 /// The value parsed as JSON when it is an object or array; cached, since this runs every frame.
@@ -66,7 +66,7 @@ fn parsed_json(ctx: &egui::Context, tab_id: u64, ci: usize, v: &str) -> Option<A
     if !(s.starts_with('{') || s.starts_with('[')) {
         return None;
     }
-    let hash = egui::Id::new(v);
+    let hash = egui::Id::unique(v);
     let cache = cache_id(tab_id);
     if let Some(cached) = ctx.data_mut(|d| {
         let c = d.get_temp_mut_or_default::<DetailCache>(cache);
@@ -219,7 +219,7 @@ pub fn detail_panel(ui: &mut egui::Ui, d: &DetailRow) -> Option<DetailAction> {
                 let c = info[ci];
                 // JSON objects and arrays can be read as a tree (the default) or as text.
                 let json = value.and_then(|v| parsed_json(ui.ctx(), tab_id, ci, v));
-                let tree_id = egui::Id::new(("json_tree", tab_id, ci));
+                let tree_id = egui::Id::unique(("json_tree", tab_id, ci));
                 let as_text = ui.data(|d| d.get_temp::<bool>(tree_id)).unwrap_or(false);
                 ui.add_space(6.0);
                 let field = Field {
@@ -237,7 +237,7 @@ pub fn detail_panel(ui: &mut egui::Ui, d: &DetailRow) -> Option<DetailAction> {
                         .inner_margin(egui::Margin::symmetric(6, 4))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            json_tree(ui, egui::Id::new(("json", tab_id, row, ci)), None, "$", &v, 0);
+                            json_tree(ui, egui::Id::unique(("json", tab_id, row, ci)), None, "$", &v, 0);
                         });
                     continue;
                 }
@@ -308,7 +308,7 @@ fn field_header(ui: &mut egui::Ui, d: &DetailRow, f: &Field, json: Option<bool>)
     let t = theme::tokens();
     let (ci, value, c, can_edit, kinds) = (f.ci, f.value, f.column, d.can_edit, d.kinds);
     let name = f.name;
-    let tree_id = egui::Id::new(("json_tree", d.tab_id, ci));
+    let tree_id = egui::Id::unique(("json_tree", d.tab_id, ci));
     let as_text = json.unwrap_or(false);
     let mut action = None;
     ui.horizontal(|ui| {
@@ -436,7 +436,9 @@ fn enum_field(ui: &mut egui::Ui, d: &DetailRow, f: &Field, c: &ColumnInfo) -> Op
                     chosen = Some(None);
                 }
             }
-        });
+        })
+        .response
+        .named("Value");
     chosen.map(|v| DetailAction::Commit(ci, v))
 }
 
@@ -446,7 +448,7 @@ fn text_field(ui: &mut egui::Ui, d: &DetailRow, f: &Field) -> Option<DetailActio
     let mut action = None;
     // The buffer is keyed by the row and current value, so it resets after the row
     // is refreshed or another one is shown.
-    let key = egui::Id::new((row, value));
+    let key = egui::Id::unique((row, value));
     let original = value.unwrap_or_default().to_owned();
     let mut text = ui
         .data_mut(|d| {

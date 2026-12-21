@@ -103,7 +103,7 @@ pub fn structure_tab(
         });
     let Some(d) = &st.data else { return action };
     // Scroll to the focused column once per request (the data may arrive frames later).
-    let scrolled_id = egui::Id::new(("struct_focus_scrolled", tab_id));
+    let scrolled_id = egui::Id::unique(("struct_focus_scrolled", tab_id));
     let scroll = st.focus.is_some() && ui.data(|m| m.get_temp::<u64>(scrolled_id)) != Some(st.focus_seq);
 
     egui::ScrollArea::vertical()
@@ -243,7 +243,7 @@ pub fn insert_form(
 ) -> Option<InsertAction> {
     let t = theme::tokens();
     let mut action = None;
-    let modal = theme::modal(egui::Id::new(("insert_form", tab_id)))
+    let modal = theme::modal(egui::Id::unique(("insert_form", tab_id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(520.0);
@@ -386,7 +386,9 @@ fn value_editor(ui: &mut egui::Ui, f: &mut InsertField) {
                 for v in &f.enum_values {
                     ui.selectable_value(&mut f.text, v.clone(), RichText::new(v).monospace());
                 }
-            });
+            })
+            .response
+            .named(&f.name);
     } else {
         ui.add(
             TextEdit::singleline(&mut f.text)

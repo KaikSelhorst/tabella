@@ -75,7 +75,7 @@ impl App {
                             }
                         })
                         .response
-                        .on_hover_text(tip);
+                        .tip(tip);
                     chosen
                 };
             ui.label(theme::icon(icon::DATABASE).size(12.0).color(tk.subtle));
@@ -230,7 +230,9 @@ impl App {
                             add = true;
                             ui.close();
                         }
-                    });
+                    })
+                    .response
+                    .named("Connection");
             });
         });
 

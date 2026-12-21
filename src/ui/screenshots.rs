@@ -364,20 +364,20 @@ fn dragging_a_column_edge_is_remembered_for_the_table() {
     harness.state_mut().tabs[0].col_widths.clear();
     let before = harness.state().col_widths_for("customers");
     assert!(before.is_empty());
-    // The "name" column's right edge sits at about x = 543 in this layout (see table.png).
-    let (edge, y) = (egui::pos2(543.0, 96.0), 96.0);
+    // The "name" column's right edge sits at about x = 550 in this layout (see table.png).
+    let (edge, y) = (egui::pos2(550.0, 96.0), 96.0);
     harness.hover_at(edge);
     harness.step();
     harness.drag_at(edge);
     harness.step();
     for i in 1..=8 {
-        harness.hover_at(egui::pos2(543.0 + 12.0 * i as f32, y));
+        harness.hover_at(egui::pos2(550.0 + 12.0 * i as f32, y));
         harness.step();
     }
     // Still held: nothing is remembered while dragging.
     assert!(harness.state().col_widths_for("customers").is_empty());
     harness.event(egui::Event::PointerButton {
-        pos: egui::pos2(543.0 + 96.0, y),
+        pos: egui::pos2(550.0 + 96.0, y),
         button: egui::PointerButton::Primary,
         pressed: false,
         modifiers: egui::Modifiers::NONE,
@@ -1149,6 +1149,7 @@ fn screenshots() {
                 delta: egui::vec2(-400.0, 0.0),
                 phase: egui::TouchPhase::Move,
                 modifiers: egui::Modifiers::NONE,
+                source: egui::MouseWheelSource::Unknown,
             });
             harness.step();
         }
@@ -1167,7 +1168,7 @@ fn screenshots() {
 
     // Several statements: the one under the cursor is marked, and each query has a result.
     {
-        let editor = egui::Id::new(("sql", 2u64));
+        let editor = egui::Id::unique(("sql", 2u64));
         let script = "SELECT count(*) FROM customers;\n\nSELECT id, name, balance\nFROM customers\nWHERE active;\n\nSELECT * FROM orders LIMIT 5;";
         let state = harness.state_mut();
         let tab = &mut state.tabs[1];
@@ -1269,7 +1270,7 @@ fn screenshots() {
         state.tabs[1].selected = Some((0, 1));
         harness.ctx.data_mut(|d| {
             d.insert_temp(
-                egui::Id::new(("find", 2u64)),
+                egui::Id::unique(("find", 2u64)),
                 super::find::FindState {
                     query: "id".into(),
                     current: 1,
@@ -1286,7 +1287,7 @@ fn screenshots() {
             .unwrap();
         harness
             .ctx
-            .data_mut(|d| d.remove::<super::find::FindState>(egui::Id::new(("find", 2u64))));
+            .data_mut(|d| d.remove::<super::find::FindState>(egui::Id::unique(("find", 2u64))));
         let tab = &mut harness.state_mut().tabs[1];
         tab.editor_mut()
             .unwrap()
@@ -1344,7 +1345,7 @@ fn screenshots() {
                 .collect(),
             ..Default::default()
         });
-        let chart_id = egui::Id::new(("chart", 2u64));
+        let chart_id = egui::Id::unique(("chart", 2u64));
         harness.ctx.data_mut(|d| {
             d.insert_temp(
                 chart_id,
@@ -1914,7 +1915,7 @@ fn screenshots() {
     }
 
     // Autocomplete: type a partial word and put the cursor after it.
-    let editor = egui::Id::new(("sql", 2u64));
+    let editor = egui::Id::unique(("sql", 2u64));
     if let Some(text) = harness.state_mut().tabs[1].editor_mut().map(|ed| &mut ed.text) {
         *text = "SELECT no".into();
     }

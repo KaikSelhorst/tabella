@@ -1,6 +1,7 @@
 //! ER diagram tab: boxes and foreign-key lines on a canvas that pans (drag), zooms (wheel) and
 //! lets boxes be moved by their title. Double-click a box to open its table.
 
+use crate::ui::theme::A11y;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, vec2};
 
 use super::{icon, theme};
@@ -121,7 +122,9 @@ fn diagram_header(
                                 action = Some(DiagramAction::Schema(sc.to_string()));
                             }
                         }
-                    });
+                    })
+                    .response
+                    .named("Schema");
                 if ui.checkbox(&mut d.show_all, "show unrelated tables").changed() {
                     d.build(&s.tables, &s.schema_cols);
                     d.fit = true;
@@ -218,7 +221,7 @@ fn move_and_zoom(
     pointer: Option<Pos2>,
 ) {
     let (rect, pan, zoom) = (v.rect, v.pan, v.zoom);
-    let drag_id = egui::Id::new(("diagram_drag", tab_id));
+    let drag_id = egui::Id::unique(("diagram_drag", tab_id));
     if resp.drag_started()
         && let Some(p) = resp.interact_pointer_pos()
     {

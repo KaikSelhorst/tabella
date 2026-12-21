@@ -31,7 +31,7 @@ impl App {
         let test = self.connections.conn_test.as_ref().filter(|t| t.key == key);
         let mut start_test = false;
         // Modal dims everything behind it and closes on Esc / click outside.
-        let modal = theme::modal(egui::Id::new("connection_form"))
+        let modal = theme::modal(egui::Id::unique("connection_form"))
             .frame(theme::modal_frame(16))
             .show(ctx, |ui| {
                 ui.set_width(380.0);
@@ -85,7 +85,8 @@ impl App {
                             });
                     });
                 // The scroll bar only shows on hover: say there is more, until the end is in view.
-                let hidden = fields.content_size.y - fields.state.offset.y - fields.inner_rect.height();
+                let hidden =
+                    fields.content_size.y - fields.state.clamped_offset().y - fields.inner_rect.height();
                 if hidden > 1.0 {
                     ui.label(theme::icon_text(
                         icon::ARROW_DOWN,
@@ -108,7 +109,7 @@ impl App {
             self.start_conn_test();
         }
         if save || cancel {
-            ctx.data_mut(|d| d.remove::<(String, Option<String>)>(egui::Id::new("conn_form_url")));
+            ctx.data_mut(|d| d.remove::<(String, Option<String>)>(egui::Id::unique("conn_form_url")));
             self.close_connection_form(save);
         }
     }
@@ -126,7 +127,7 @@ impl App {
         let create = p.mode == MasterMode::Create;
         let working = p.working.is_some();
         let (mut submit, mut skip) = (false, false);
-        let modal = theme::modal(egui::Id::new("master_password")).frame(theme::modal_frame(16)).show(ctx, |ui| {
+        let modal = theme::modal(egui::Id::unique("master_password")).frame(theme::modal_frame(16)).show(ctx, |ui| {
             ui.set_width(400.0);
             ui.horizontal(|ui| {
                 ui.label(theme::icon(icon::LOCK_KEY).size(16.0).color(t.accent_text));
@@ -208,7 +209,7 @@ impl App {
 /// A URL from a provider or .env file, to fill the fields below.
 fn url_rows(ui: &mut egui::Ui, c: &mut ConnConfig) {
     let t = theme::tokens();
-    let url_id = egui::Id::new("conn_form_url");
+    let url_id = egui::Id::unique("conn_form_url");
     let (mut url, url_error) = ui
         .data(|d| d.get_temp::<(String, Option<String>)>(url_id))
         .unwrap_or_default();
@@ -604,7 +605,7 @@ fn color_picker(ui: &mut egui::Ui, color: &mut Option<Tag>) {
             }
             let selected = *color == Some(tag);
             r.widget_info(|| {
-                egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, selected, tag.label())
+                egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, tag.label())
             });
             if r.on_hover_text(tag.label()).clicked() {
                 *color = Some(tag);
@@ -621,7 +622,7 @@ impl App {
         };
         let t = theme::tokens();
         let (mut save, mut cancel) = (false, false);
-        let modal = theme::modal(egui::Id::new("favorite_prompt"))
+        let modal = theme::modal(egui::Id::unique("favorite_prompt"))
             .frame(theme::modal_frame(16))
             .show(ctx, |ui| {
                 ui.set_width(420.0);
@@ -681,7 +682,7 @@ impl App {
 /// SQLite: the database file, typed, picked or created here.
 fn sqlite_file_rows(ui: &mut egui::Ui, c: &mut ConnConfig) {
     let t = theme::tokens();
-    let msg_id = egui::Id::new("sqlite_file_msg");
+    let msg_id = egui::Id::unique("sqlite_file_msg");
     let label = ui.label("File");
     ui.add(
         TextEdit::singleline(&mut c.database)

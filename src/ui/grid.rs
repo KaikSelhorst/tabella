@@ -1,3 +1,4 @@
+use crate::ui::theme::A11y;
 use eframe::egui::{self, Align, FontId, Key, Layout, RichText, Sense, TextEdit};
 use std::collections::HashSet;
 
@@ -131,7 +132,7 @@ fn option_picker(
 ) -> Option<GridEvent> {
     let t = theme::tokens();
     let (_, ri, ci) = key;
-    let hl_id = egui::Id::new(("option_pick", key));
+    let hl_id = egui::Id::unique(("option_pick", key));
     let mut hl: usize = ui.data(|d| d.get_temp(hl_id)).unwrap_or_else(|| {
         options
             .iter()
@@ -324,7 +325,7 @@ pub fn grid(
         widths,
         ..
     } = *opts;
-    let drag_id = egui::Id::new(("grid_drag", id));
+    let drag_id = egui::Id::unique(("grid_drag", id));
     let dragging = ui.ctx().data(|d| d.get_temp::<bool>(drag_id)).unwrap_or(false);
     if dragging && !ui.input(|i| i.pointer.primary_down()) {
         ui.ctx().data_mut(|d| d.remove::<bool>(drag_id));
@@ -359,7 +360,7 @@ pub fn grid(
             .filter(|(_, v)| !v.is_empty()),
         drag_id,
         dragging,
-        hover_id: egui::Id::new(("grid_hover_row", id)),
+        hover_id: egui::Id::unique(("grid_hover_row", id)),
         last: view.len().saturating_sub(1),
     };
     let mut event = None;
@@ -654,12 +655,14 @@ fn gutter_cell(ui: &mut egui::Ui, g: &Paint, ri: usize, frozen: &mut Vec<Frozen>
 
 /// The cell being edited: a text field; Enter or clicking elsewhere confirms, Esc cancels.
 fn edit_cell(ui: &mut egui::Ui, g: &Paint, e: &mut Edit, event: &mut Option<GridEvent>) {
-    let r = ui.add(
-        TextEdit::singleline(&mut e.text)
-            .font(g.cell_font.clone())
-            .margin(egui::Margin::symmetric(2, 0))
-            .desired_width(f32::INFINITY),
-    );
+    let r = ui
+        .add(
+            TextEdit::singleline(&mut e.text)
+                .font(g.cell_font.clone())
+                .margin(egui::Margin::symmetric(2, 0))
+                .desired_width(f32::INFINITY),
+        )
+        .named("Cell value");
     if !e.focused {
         r.request_focus();
         e.focused = true;
@@ -763,7 +766,11 @@ fn data_cell(
         ui.add(label);
     }
     let cell = full_cell(ui);
-    let mut r = ui.interact(cell, ui.id().with(("cell", ri, ci)), Sense::click_and_drag());
+    let mut r = ui.interact(
+        cell,
+        ui.scope_id().with(("cell", ri, ci)),
+        Sense::click_and_drag(),
+    );
     if r.contains_pointer() {
         ui.ctx().data_mut(|d| d.insert_temp(g.hover_id, ri));
     }
@@ -915,8 +922,8 @@ fn cell_click(
 /// A column dragged to a new width is reported once the pointer is let go (not on every frame
 /// of the drag), so the caller can remember it. `drawn`: this frame's widths by column.
 fn dragged_widths(ctx: &egui::Context, id: u64, drawn: Vec<(&str, f32)>) -> Option<GridEvent> {
-    let seen_id = egui::Id::new(("grid_widths_seen", id));
-    let moved_id = egui::Id::new(("grid_widths_moved", id));
+    let seen_id = egui::Id::unique(("grid_widths_seen", id));
+    let moved_id = egui::Id::unique(("grid_widths_moved", id));
     // What was drawn last frame: the column names as one hash, and the widths. Compared
     // without building any strings, since this runs every frame.
     let names = {

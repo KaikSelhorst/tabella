@@ -30,7 +30,7 @@ impl App {
             (icon::CHECK_CIRCLE, t.accent_text)
         };
         let mut close = false;
-        egui::Area::new(egui::Id::new("notice_toast"))
+        egui::Area::new(egui::Id::unique("notice_toast"))
             .anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -36.0])
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {

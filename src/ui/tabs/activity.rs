@@ -1,6 +1,7 @@
 //! "Server activity": sessions, locks, slow queries and the server panel.
 
 use super::*;
+use crate::ui::theme::A11y;
 
 use std::time::Duration;
 
@@ -175,6 +176,7 @@ fn every_picker(ui: &mut egui::Ui, tab_id: u64, every: &mut Option<Duration>) {
             }
         })
         .response
+        .named("Auto refresh")
         .on_hover_text("Auto refresh: how often this view reloads itself");
 }
 
@@ -368,7 +370,7 @@ fn index_advice(
 ) -> Option<AdviceAction> {
     let t = theme::tokens();
     let mut action = None;
-    let modal = theme::modal(egui::Id::new(("index_advice", tab_id)))
+    let modal = theme::modal(egui::Id::unique(("index_advice", tab_id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(520.0);
@@ -536,7 +538,7 @@ pub(super) fn confirm_kill(ctx: &egui::Context, tab_id: u64, id: i64, terminate:
             "Cancel query",
         )
     };
-    let modal = theme::modal(egui::Id::new(("confirm_kill", tab_id)))
+    let modal = theme::modal(egui::Id::unique(("confirm_kill", tab_id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(400.0);

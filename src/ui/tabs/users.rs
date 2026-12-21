@@ -2,6 +2,7 @@
 //! change shows its SQL before it runs; passwords are masked there and never reach the history.
 
 use super::*;
+use crate::ui::theme::A11y;
 
 use eframe::egui::RichText;
 
@@ -316,57 +317,61 @@ fn dialog(
     let t = theme::tokens();
     let mut action = None;
     // One id per kind of dialog: a modal keeps the size it last had.
-    let modal = theme::modal(egui::Id::new(("users_dialog", tab_id, std::mem::discriminant(d))))
-        .frame(theme::modal_frame(16))
-        .show(ctx, |ui| {
-            ui.set_width(500.0);
-            let plan = form(ui, d, kind, s);
-            ui.add_space(8.0);
-            egui::Frame::new()
-                .fill(t.sidebar)
-                .inner_margin(egui::Margin::same(8))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    let job = syntax::highlight(&plan.shown, &egui::FontId::monospace(12.0));
-                    ui.add(egui::Label::new(job).wrap());
-                });
-            let missing = plan.send.as_ref().err().filter(|m| !m.is_empty());
-            if let Some(m) = missing {
-                ui.add_space(4.0);
-                ui.label(RichText::new(m).size(12.0).color(t.warning));
-            }
-            ui.add_space(12.0);
-            // One row tall: a right-to-left layout takes all the height left, which the modal
-            // would then keep.
-            let row = egui::vec2(ui.available_width(), 28.0);
-            ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
-                let go = if plan.destructive {
-                    danger_button(plan.verb)
-                } else {
-                    theme::primary_button(None, plan.verb)
-                };
-                if ui.add_enabled(plan.send.is_ok(), go).clicked()
-                    && let Ok(stmts) = &plan.send
-                {
-                    action = Some(DialogAction::Run {
-                        stmts: stmts.clone(),
-                        done: plan.done.clone(),
-                        failed: plan.failed.clone(),
-                    });
-                }
-                if ui.add(theme::outline_button("Cancel")).clicked() {
-                    action = Some(DialogAction::Close);
-                }
-                if plan.openable
-                    && ui
-                        .add_enabled(plan.send.is_ok(), theme::outline_button("Open in editor"))
-                        .on_hover_text("To change it or run it later")
-                        .clicked()
-                {
-                    action = Some(DialogAction::Open(format!("{};\n", plan.shown)));
-                }
+    let modal = theme::modal(egui::Id::unique((
+        "users_dialog",
+        tab_id,
+        std::mem::discriminant(d),
+    )))
+    .frame(theme::modal_frame(16))
+    .show(ctx, |ui| {
+        ui.set_width(500.0);
+        let plan = form(ui, d, kind, s);
+        ui.add_space(8.0);
+        egui::Frame::new()
+            .fill(t.sidebar)
+            .inner_margin(egui::Margin::same(8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let job = syntax::highlight(&plan.shown, &egui::FontId::monospace(12.0));
+                ui.add(egui::Label::new(job).wrap());
             });
+        let missing = plan.send.as_ref().err().filter(|m| !m.is_empty());
+        if let Some(m) = missing {
+            ui.add_space(4.0);
+            ui.label(RichText::new(m).size(12.0).color(t.warning));
+        }
+        ui.add_space(12.0);
+        // One row tall: a right-to-left layout takes all the height left, which the modal
+        // would then keep.
+        let row = egui::vec2(ui.available_width(), 28.0);
+        ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
+            let go = if plan.destructive {
+                danger_button(plan.verb)
+            } else {
+                theme::primary_button(None, plan.verb)
+            };
+            if ui.add_enabled(plan.send.is_ok(), go).clicked()
+                && let Ok(stmts) = &plan.send
+            {
+                action = Some(DialogAction::Run {
+                    stmts: stmts.clone(),
+                    done: plan.done.clone(),
+                    failed: plan.failed.clone(),
+                });
+            }
+            if ui.add(theme::outline_button("Cancel")).clicked() {
+                action = Some(DialogAction::Close);
+            }
+            if plan.openable
+                && ui
+                    .add_enabled(plan.send.is_ok(), theme::outline_button("Open in editor"))
+                    .on_hover_text("To change it or run it later")
+                    .clicked()
+            {
+                action = Some(DialogAction::Open(format!("{};\n", plan.shown)));
+            }
         });
+    });
     if action.is_none() && modal.should_close() {
         action = Some(DialogAction::Close);
     }
@@ -664,7 +669,9 @@ fn grant_form(ui: &mut egui::Ui, spec: &mut GrantSpec, all: &mut bool, kind: Kin
                             chosen = Some(*w);
                         }
                     }
-                });
+                })
+                .response
+                .named("Scope");
             ui.end_row();
             if let Some(w) = chosen {
                 spec.scope = fresh(w);
@@ -682,12 +689,12 @@ fn grant_form(ui: &mut egui::Ui, spec: &mut GrantSpec, all: &mut bool, kind: Kin
                 Scope::Server => {}
                 Scope::Database(d) => {
                     ui.label("Database");
-                    pick(ui, "grant_db", d, &s.databases);
+                    pick(ui, "grant_db", "Database", d, &s.databases);
                     ui.end_row();
                 }
                 Scope::Schema(sc) | Scope::AllTables(sc) => {
                     ui.label("Schema");
-                    pick(ui, "grant_schema", sc, &schemas);
+                    pick(ui, "grant_schema", "Schema", sc, &schemas);
                     ui.end_row();
                 }
                 Scope::Table(sc, tb) => {
@@ -697,10 +704,10 @@ fn grant_form(ui: &mut egui::Ui, spec: &mut GrantSpec, all: &mut bool, kind: Kin
                         _ => ("Database", vec![here.clone()]),
                     };
                     ui.label(label);
-                    pick(ui, "grant_place", sc, &places);
+                    pick(ui, "grant_place", label, sc, &places);
                     ui.end_row();
                     ui.label("Table");
-                    pick(ui, "grant_table", tb, &tables_in(sc));
+                    pick(ui, "grant_table", "Table", tb, &tables_in(sc));
                     ui.end_row();
                 }
             }
@@ -747,13 +754,14 @@ fn grant_form(ui: &mut egui::Ui, spec: &mut GrantSpec, all: &mut bool, kind: Kin
 }
 
 /// A name from `options`, or typed when there are none to pick from.
-fn pick(ui: &mut egui::Ui, id: &str, value: &mut String, options: &[String]) {
+fn pick(ui: &mut egui::Ui, id: &str, name: &str, value: &mut String, options: &[String]) {
     if options.is_empty() {
         ui.add(
             TextEdit::singleline(value)
                 .font(egui::FontId::monospace(12.5))
                 .desired_width(300.0),
-        );
+        )
+        .named(name);
         return;
     }
     egui::ComboBox::from_id_salt(id)
@@ -769,5 +777,7 @@ fn pick(ui: &mut egui::Ui, id: &str, value: &mut String, options: &[String]) {
                     *value = o.clone();
                 }
             }
-        });
+        })
+        .response
+        .named(name);
 }

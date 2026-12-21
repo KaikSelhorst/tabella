@@ -2,7 +2,7 @@
 name = "tabella"
 version = "0.5.1"
 edition = "2024"
-# What the dependencies ask for (egui 0.36 needs 1.95); checked by CI.
+# What the dependencies ask for (egui 0.38 needs 1.95); checked by CI.
 rust-version = "1.95"
 authors = ["Kaik Selhorst"]
 license = "MIT OR Apache-2.0"
@@ -15,16 +15,16 @@ calamine = { version = "0.40.0", default-features = false }
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
 csv = "1"
 dirs = { version = "7.0.0", default-features = false }
-eframe = { version = "0.36.2", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
-egui-phosphor = "0.14.0"
-egui_extras = { version = "0.36.2", default-features = false }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+egui-phosphor = "0.15.0"
+egui_extras = { version = "0.38.1", default-features = false }
 fallible-iterator = "0.3"
-getrandom = "0.3"
+getrandom = "0.4"
 mysql = { version = "28.0.3", default-features = false, features = ["minimal", "rustls-tls-ring"] }
 postgres = { version = "0.19.14", default-features = false }
 postgres-protocol = { version = "0.6.12", default-features = false }
 rusqlite = { version = "0.44", features = ["bundled"] }
-rust_xlsxwriter = "0.101.0"
+rust_xlsxwriter = "0.107.0"
 rustls = { version = "0.23.45", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8.5"
 serde = { version = "1", features = ["derive"] }
@@ -55,16 +55,18 @@ panic = "unwind"
 strip = true
 
 [target."cfg(windows)".dependencies]
-keyring = { version = "3", default-features = false, features = ["windows-native"] }
-rfd = { version = "0.15", default-features = false }
+# v1 = the all-in-one API (Credential Manager here, Secret Service on Linux); same
+# target names as keyring 3, so saved passwords still read.
+keyring = "4.2.0"
+rfd = { version = "0.18", default-features = false }
 # Ends ssh with the app even when it is killed (Task Manager), not just when it closes.
 win32job = "2.0.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust", "vendored"] }
+keyring = "4.2.0"
 
 [dev-dependencies]
-egui_kittest = { version = "0.36.2", features = ["wgpu", "eframe"] }
+egui_kittest = { version = "0.38.1", features = ["wgpu", "eframe"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "ico"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 

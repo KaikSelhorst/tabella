@@ -400,7 +400,8 @@ fn editor_survives_random_keys() {
     let mut g = crate::testgen::Gen::new(15);
     for frame in 0..1000 {
         // Back in the editor whatever the last keys opened.
-        h.ctx.memory_mut(|m| m.request_focus(egui::Id::new(("sql", id))));
+        h.ctx
+            .memory_mut(|m| m.request_focus(egui::Id::unique(("sql", id))));
         let events: Vec<Event> = (0..1 + g.below(3))
             .flat_map(|_| {
                 if g.below(3) == 0 {
@@ -527,6 +528,7 @@ fn grid_survives_random_input() {
                     delta: egui::vec2(g.below(7) as f32 - 3.0, g.below(41) as f32 - 20.0),
                     modifiers: Modifiers::NONE,
                     phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Unknown,
                 }),
                 _ => {
                     // A click, or two quick ones (edits a cell).
@@ -627,16 +629,18 @@ fn closed_tabs_free_their_caches() {
     let held = |h: &Driver| {
         h.ctx.data_mut(|d| {
             (
-                d.get_temp::<(egui::Id, std::sync::Arc<egui::Galley>)>(egui::Id::new(("editor_galley", id)))
-                    .is_some(),
-                d.get_temp::<(egui::Id, Vec<(usize, usize)>)>(egui::Id::new(("statement_ranges", id)))
-                    .is_some(),
-                d.get_persisted::<egui::text_edit::TextEditState>(egui::Id::new(("sql", id)))
-                    .is_some(),
-                d.get_temp::<std::collections::HashMap<u64, std::sync::Arc<egui::Galley>>>(egui::Id::new((
-                    "editor_paragraphs",
+                d.get_temp::<(egui::Id, std::sync::Arc<egui::Galley>)>(egui::Id::unique((
+                    "editor_galley",
                     id,
                 )))
+                .is_some(),
+                d.get_temp::<(egui::Id, Vec<(usize, usize)>)>(egui::Id::unique(("statement_ranges", id)))
+                    .is_some(),
+                d.get_persisted::<egui::text_edit::TextEditState>(egui::Id::unique(("sql", id)))
+                    .is_some(),
+                d.get_temp::<std::collections::HashMap<u64, std::sync::Arc<egui::Galley>>>(egui::Id::unique(
+                    ("editor_paragraphs", id),
+                ))
                 .is_some(),
             )
         })

@@ -136,7 +136,7 @@ impl App {
         }
         let t = theme::tokens();
         let mut close = false;
-        let modal = theme::modal(egui::Id::new("help"))
+        let modal = theme::modal(egui::Id::unique("help"))
             .frame(theme::modal_frame(16))
             .show(ctx, |ui| {
                 ui.set_width(640.0);

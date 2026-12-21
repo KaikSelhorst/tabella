@@ -236,6 +236,7 @@ pub fn highlight(text: &str, font: &FontId) -> LayoutJob {
             Some(sec) if last == Some(kind) => sec.byte_range.end = egui::text::ByteIndex(end),
             _ => job.sections.push(egui::text::LayoutSection {
                 leading_space: 0.0,
+                wrap_indent: 0.0,
                 byte_range: egui::text::ByteIndex(at)..egui::text::ByteIndex(end),
                 format: formats[kind as usize].clone(),
             }),

@@ -16,7 +16,7 @@ pub(super) fn sql_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
     };
     let mut asked = Asked::default();
     let t = theme::tokens();
-    egui::Panel::top(egui::Id::new(("editor", tab_id)))
+    egui::Panel::top(egui::Id::unique(("editor", tab_id)))
         .frame(
             egui::Frame::new()
                 .fill(t.background)
@@ -129,7 +129,7 @@ impl Targets {
 }
 
 fn editor_id(tab_id: u64) -> egui::Id {
-    egui::Id::new(("sql", tab_id))
+    egui::Id::unique(("sql", tab_id))
 }
 
 /// The top panel: toolbar, find bar and the editor itself.
@@ -147,7 +147,7 @@ fn editor_panel(
     tg.f5 = f5;
     toolbar(ui, ed, cx, &tg, busy, can_export, asked);
     ui.add_space(4.0);
-    let find_id = egui::Id::new(("find", tab_id));
+    let find_id = egui::Id::unique(("find", tab_id));
     let (find, goto) = find_section(ui, find_id, tab_id, &mut ed.text, tg.selection.as_ref());
     let (query, case, current_match) = find
         .as_ref()
@@ -189,7 +189,7 @@ fn toolbar(
         // full bar took when it last fitted, so it doesn't flip back and forth.
         let start_x = ui.cursor().left();
         let avail = ui.available_width();
-        let variant = egui::Id::new((
+        let variant = egui::Id::unique((
             "editor_toolbar",
             tg.statement.is_some(),
             tg.can_preview,
@@ -384,11 +384,11 @@ fn editor_body(
         goto,
     } = find;
     let (case, current_match) = (*case, *current_match);
-    let galley_cache = egui::Id::new(("editor_galley", tab_id));
+    let galley_cache = egui::Id::unique(("editor_galley", tab_id));
     let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
         // Highlighting and laying out a long script costs more than a frame:
         // the result is kept until anything it depends on changes.
-        let key = egui::Id::new((
+        let key = egui::Id::unique((
             buf.as_str(),
             wrap.to_bits(),
             query,
@@ -413,7 +413,7 @@ fn editor_body(
             find::mark(&mut job, &ranges, current_match);
         }
         job.wrap.max_width = wrap;
-        let g = paragraphs::layout(ui, egui::Id::new(("editor_paragraphs", tab_id)), job);
+        let g = paragraphs::layout(ui, egui::Id::unique(("editor_paragraphs", tab_id)), job);
         ui.data_mut(|d| d.insert_temp(galley_cache, (key, g.clone())));
         g
     };
@@ -511,7 +511,7 @@ fn definition_hover(
         let found = definition::resolve(&catalog, &word, &statement);
         (!found.is_empty()).then_some((p, found))
     });
-    let picker_id = egui::Id::new(("definition_picker", tab_id));
+    let picker_id = egui::Id::unique(("definition_picker", tab_id));
     if let Some((pointer, found)) = hovered {
         let ctrl = ui.input(|i| i.modifiers.command);
         if ctrl {
@@ -838,8 +838,8 @@ fn select_and_reveal(
 
 /// `sql::statement_ranges` of the editor text, kept while the text stays the same.
 fn statement_ranges_cached(ctx: &egui::Context, tab: u64, text: &str) -> Vec<(usize, usize)> {
-    let cache = egui::Id::new(("statement_ranges", tab));
-    let key = egui::Id::new(text);
+    let cache = egui::Id::unique(("statement_ranges", tab));
+    let key = egui::Id::unique(text);
     if let Some((k, r)) = ctx.data(|d| d.get_temp::<(egui::Id, Vec<(usize, usize)>)>(cache))
         && k == key
     {
@@ -854,8 +854,8 @@ fn statement_ranges_cached(ctx: &egui::Context, tab: u64, text: &str) -> Vec<(us
 /// reads the whole text, which costs milliseconds on a big paste, and the toolbar asks every
 /// frame.
 fn previewable_cached(ctx: &egui::Context, tab: u64, sql: &str) -> bool {
-    let cache = egui::Id::new(("previewable", tab));
-    let key = egui::Id::new(sql);
+    let cache = egui::Id::unique(("previewable", tab));
+    let key = egui::Id::unique(sql);
     if let Some((k, v)) = ctx.data(|d| d.get_temp::<(egui::Id, bool)>(cache))
         && k == key
     {
@@ -1039,7 +1039,7 @@ pub(super) fn params_prompt(ctx: &egui::Context, tab: &mut Tab, s: &Session) {
     let Some(p) = &mut ed.params else { return };
     let t = theme::tokens();
     let (mut go, mut cancel) = (false, false);
-    let modal = theme::modal(egui::Id::new(("params", id)))
+    let modal = theme::modal(egui::Id::unique(("params", id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(420.0);
@@ -1115,7 +1115,7 @@ pub(super) fn preview_dialog(ctx: &egui::Context, tab: &mut Tab, s: &Session) {
     let t = theme::tokens();
     let delete = sql::statement_words_first(&p.sql).is_some_and(|w| w == "DELETE");
     let (mut run, mut cancel) = (false, false);
-    let modal = theme::modal(egui::Id::new(("preview", tab.id)))
+    let modal = theme::modal(egui::Id::unique(("preview", tab.id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(720.0);
@@ -1271,7 +1271,7 @@ pub(super) fn confirm_run(ctx: &egui::Context, tab: &mut Tab, s: &Session) {
     let t = theme::tokens();
     let risk = sql::script_risk(&sql);
     let (mut go, mut cancel) = (false, false);
-    let modal = theme::modal(egui::Id::new(("confirm_run", tab.id)))
+    let modal = theme::modal(egui::Id::unique(("confirm_run", tab.id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(440.0);

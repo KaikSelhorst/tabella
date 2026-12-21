@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::compare::Status;
+use crate::ui::theme::A11y;
 
 pub(super) fn compare_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
     let s = cx.s;
@@ -59,7 +60,9 @@ pub(super) fn compare_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
                                         for sc in &schemas {
                                             ui.selectable_value(&mut st.source_schema, sc.clone(), sc);
                                         }
-                                    });
+                                    })
+                                    .response
+                                    .named("Source schema");
                             });
                             ui.end_row();
 
@@ -84,7 +87,9 @@ pub(super) fn compare_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
                                                 };
                                             }
                                         }
-                                    });
+                                    })
+                                    .response
+                                    .named("Target connection");
                                 let same_conn = st.target_conn == s.cfg.id;
                                 if pg {
                                     let label = ui.label(egui::RichText::new("database").color(t.subtle));
@@ -101,7 +106,9 @@ pub(super) fn compare_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
                                             for sc in schemas.iter().filter(|sc| **sc != st.source_schema) {
                                                 ui.selectable_value(&mut st.target_schema, sc.clone(), sc);
                                             }
-                                        });
+                                        })
+                                        .response
+                                        .named("Target schema");
                                 } else {
                                     ui.add(
                                         TextEdit::singleline(&mut st.target_schema)

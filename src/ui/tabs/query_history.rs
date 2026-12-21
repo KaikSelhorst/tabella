@@ -55,7 +55,7 @@ pub(super) fn history_tab(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
 
     // The chosen one, whole, with what can be done with it.
     if let Some(e) = picked {
-        egui::Panel::bottom(egui::Id::new(("history_detail", tab.id)))
+        egui::Panel::bottom(egui::Id::unique(("history_detail", tab.id)))
             .resizable(true)
             .default_size(200.0)
             .frame(

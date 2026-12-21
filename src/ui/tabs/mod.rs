@@ -147,7 +147,7 @@ fn tab_menu(ui: &mut egui::Ui, tab: &Tab, m: &TabMenu) -> Option<TabAction> {
     let can_split = is_sql || n > 1;
     let mut return_action = None;
     // Rename in place: type and press Enter.
-    let name_id = egui::Id::new(("tab_name", tab.id));
+    let name_id = egui::Id::unique(("tab_name", tab.id));
     let mut name = ui
         .data(|d| d.get_temp::<String>(name_id))
         .unwrap_or_else(|| tab.title.clone());
@@ -376,9 +376,9 @@ impl App {
                 ui.set_width(ui.available_width());
                 // More tabs than fit: the strip scrolls (the wheel too), follows the active tab,
                 // and a list at the end reaches any of them.
-                let overflow_id = egui::Id::new(("tab_strip_overflow", tag));
+                let overflow_id = egui::Id::unique(("tab_strip_overflow", tag));
                 let overflowed = ui.data(|d| d.get_temp::<bool>(overflow_id)).unwrap_or(false);
-                let follow_id = egui::Id::new(("tab_strip_active", tag));
+                let follow_id = egui::Id::unique(("tab_strip_active", tag));
                 let active_id = sel.and_then(|i| self.tabs.get(i)).map(|t| t.id);
                 let follow = ui.data(|d| d.get_temp::<Option<u64>>(follow_id)) != Some(active_id);
                 ui.data_mut(|d| d.insert_temp(follow_id, active_id));
@@ -475,7 +475,7 @@ impl App {
                     theme::scroll_fades(
                         ui,
                         scroll.inner_rect,
-                        scroll.state.offset.x,
+                        scroll.state.clamped_offset().x,
                         scroll.content_size.x,
                         t.sidebar,
                         true,
@@ -745,18 +745,18 @@ fn tab_body(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx) {
 pub(crate) fn forget_tab_caches(ctx: &egui::Context, id: u64) {
     use std::sync::Arc;
     ctx.data_mut(|d| {
-        d.remove::<(egui::Id, Arc<egui::Galley>)>(egui::Id::new(("editor_galley", id)));
-        d.remove::<(egui::Id, Arc<egui::Galley>)>(egui::Id::new(("value_editor_galley", id)));
+        d.remove::<(egui::Id, Arc<egui::Galley>)>(egui::Id::unique(("editor_galley", id)));
+        d.remove::<(egui::Id, Arc<egui::Galley>)>(egui::Id::unique(("value_editor_galley", id)));
         for paragraphs in ["editor_paragraphs", "value_editor_paragraphs"] {
-            d.remove::<std::collections::HashMap<u64, Arc<egui::Galley>>>(egui::Id::new((paragraphs, id)));
+            d.remove::<std::collections::HashMap<u64, Arc<egui::Galley>>>(egui::Id::unique((paragraphs, id)));
         }
-        d.remove::<(egui::Id, Vec<(usize, usize)>)>(egui::Id::new(("statement_ranges", id)));
-        d.remove::<(egui::Id, bool)>(egui::Id::new(("previewable", id)));
-        d.remove::<(egui::Id, Vec<(usize, usize)>)>(egui::Id::new(("result_find_cache", id)));
-        d.remove::<(egui::Id, Arc<crate::values::ResultDiff>)>(egui::Id::new(("result_diff", id)));
+        d.remove::<(egui::Id, Vec<(usize, usize)>)>(egui::Id::unique(("statement_ranges", id)));
+        d.remove::<(egui::Id, bool)>(egui::Id::unique(("previewable", id)));
+        d.remove::<(egui::Id, Vec<(usize, usize)>)>(egui::Id::unique(("result_find_cache", id)));
+        d.remove::<(egui::Id, Arc<crate::values::ResultDiff>)>(egui::Id::unique(("result_diff", id)));
         d.remove::<super::detail::DetailCache>(super::detail::cache_id(id));
         // The editor's own state: its undo history holds copies of the whole text.
-        d.remove::<egui::text_edit::TextEditState>(egui::Id::new(("sql", id)));
+        d.remove::<egui::text_edit::TextEditState>(egui::Id::unique(("sql", id)));
     });
 }
 

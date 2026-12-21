@@ -289,7 +289,7 @@ pub(super) fn result_area(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx, editabl
     };
     // Wide results scroll sideways instead of running under the detail panel. A pinned cell
     // double-clicked while scrolled away scrolls back so its editor shows.
-    let home_id = egui::Id::new(("hscroll_home", tab.id));
+    let home_id = egui::Id::unique(("hscroll_home", tab.id));
     let mut area = egui::ScrollArea::horizontal()
         .id_salt(("hscroll", tab.id))
         .auto_shrink([false, false]);
@@ -302,13 +302,19 @@ pub(super) fn result_area(ui: &mut egui::Ui, tab: &mut Tab, cx: &mut Cx, editabl
     theme::scroll_fades(
         ui,
         out.inner_rect,
-        out.state.offset.x,
+        out.state.clamped_offset().x,
         out.content_size.x,
         t.background,
         false,
     );
     let mut event = out.inner.or(key_event);
-    if let Some(e) = paint_frozen(ui, tab.id, &frozen, out.state.offset.x, out.inner_rect) {
+    if let Some(e) = paint_frozen(
+        ui,
+        tab.id,
+        &frozen,
+        out.state.unclamped_offset().x,
+        out.inner_rect,
+    ) {
         if matches!(e, GridEvent::StartEdit(..)) {
             ui.data_mut(|d| d.insert_temp(home_id, true));
         }
@@ -381,7 +387,7 @@ fn result_dialogs(ui: &egui::Ui, tab: &mut Tab, cx: &mut Cx) {
 
 /// Set by "Load more" in the summary bar, acted on next frame (the grid borrows the result).
 fn load_more_id(tab_id: u64) -> egui::Id {
-    egui::Id::new(("load_more", tab_id))
+    egui::Id::unique(("load_more", tab_id))
 }
 
 /// No result yet: loading, or what to do to get one.
@@ -557,7 +563,7 @@ fn chart_panel(
     let t = theme::tokens();
     let mut close_chart = false;
     if is_sql && let Some(spec) = &mut chart_spec {
-        egui::Panel::top(egui::Id::new(("chart_panel", tab_id)))
+        egui::Panel::top(egui::Id::unique(("chart_panel", tab_id)))
             .resizable(true)
             .default_size(280.0)
             .size_range(160.0..=640.0)
@@ -577,13 +583,13 @@ fn chart_panel(
 }
 
 fn chart_id(tab_id: u64) -> egui::Id {
-    egui::Id::new(("chart", tab_id))
+    egui::Id::unique(("chart", tab_id))
 }
 
 /// The selected row's values in a panel on the right.
 fn detail_side(ui: &mut egui::Ui, row: &detail::DetailRow) -> Option<DetailAction> {
     let t = theme::tokens();
-    egui::Panel::right(egui::Id::new(("detail", row.tab_id)))
+    egui::Panel::right(egui::Id::unique(("detail", row.tab_id)))
         .frame(
             egui::Frame::new()
                 .fill(t.sidebar)
@@ -615,10 +621,10 @@ fn result_find(
     editable: bool,
     typing: bool,
 ) -> Found {
-    let find_id = egui::Id::new(("result_find", tab_id));
+    let find_id = egui::Id::unique(("result_find", tab_id));
     if !typing && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::F)) {
         if editable {
-            ui.memory_mut(|m| m.request_focus(egui::Id::new(("table_search", tab_id))));
+            ui.memory_mut(|m| m.request_focus(egui::Id::unique(("table_search", tab_id))));
         } else {
             ui.data_mut(|d| {
                 let st = d.get_temp_mut_or_default::<Option<find::FindState>>(find_id);
@@ -705,7 +711,7 @@ pub(super) fn paint_frozen(
         if let (Some(row), Some(col)) = (f.row, f.col) {
             let r = ui.interact(
                 rect.intersect(clip),
-                egui::Id::new(("frozen", tab_id, row, col)),
+                egui::Id::unique(("frozen", tab_id, row, col)),
                 egui::Sense::click(),
             );
             if r.double_clicked() || r.triple_clicked() {
@@ -740,8 +746,8 @@ pub(super) fn found_cells(
     view: &[usize],
     query: &str,
 ) -> Vec<(usize, usize)> {
-    let key = egui::Id::new((query, res.rows.len(), res.elapsed, view));
-    let cache = egui::Id::new(("result_find_cache", tab_id));
+    let key = egui::Id::unique((query, res.rows.len(), res.elapsed, view));
+    let cache = egui::Id::unique(("result_find_cache", tab_id));
     if let Some((k, v)) = ctx.data(|d| d.get_temp::<(egui::Id, Vec<(usize, usize)>)>(cache))
         && k == key
     {
@@ -816,7 +822,7 @@ pub(super) fn bulk_dialog(ctx: &egui::Context, tab: &mut Tab, s: &Session) -> Op
     let mut prompt = tab.bulk_prompt.take()?;
     let built = bulk_sql(tab, s, &prompt);
     let (mut preview, mut cancel) = (false, false);
-    let modal = theme::modal(egui::Id::new(("bulk", tab.id)))
+    let modal = theme::modal(egui::Id::unique(("bulk", tab.id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(480.0);
@@ -837,7 +843,9 @@ pub(super) fn bulk_dialog(ctx: &egui::Context, tab: &mut Tab, s: &Session) -> Op
                         for c in &columns {
                             ui.selectable_value(&mut prompt.column, c.clone(), c);
                         }
-                    });
+                    })
+                    .response
+                    .named("Column");
                 ui.end_row();
                 ui.label("New value");
                 let r = ui.add(
@@ -933,7 +941,7 @@ pub(super) fn fill_dialog(ctx: &egui::Context, tab: &mut Tab) -> Option<GridEven
     let t = theme::tokens();
     let mut out = None;
     let mut cancel = false;
-    let modal = theme::modal(egui::Id::new(("fill", tab.id)))
+    let modal = theme::modal(egui::Id::unique(("fill", tab.id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(380.0);
@@ -989,7 +997,7 @@ pub(super) fn stats_dialog(ctx: &egui::Context, tab: &mut Tab, s: &Session) {
     let can_filter = matches!(tab.kind, TabKind::Table(_));
     let mut close = false;
     let mut filter: Option<Option<String>> = None;
-    let modal = theme::modal(egui::Id::new(("col_stats", tab.id)))
+    let modal = theme::modal(egui::Id::unique(("col_stats", tab.id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(460.0);
@@ -1200,7 +1208,7 @@ pub(super) fn selection_stats(
         parts.push(format!("max {}", f(hi)));
     }
     let text = parts.join("  ·  ");
-    egui::Panel::bottom(egui::Id::new(("stats", tab_id)))
+    egui::Panel::bottom(egui::Id::unique(("stats", tab_id)))
         .frame(
             egui::Frame::new()
                 .fill(t.sidebar)
@@ -1240,7 +1248,7 @@ pub(super) fn value_filter_dialog(ctx: &egui::Context, tab: &mut Tab, s: &Sessio
     let Some(vf) = &mut ts.value_filter else { return };
     let t = theme::tokens();
     let (mut apply, mut cancel, mut clear, mut search_db) = (false, false, false, false);
-    let modal = theme::modal(egui::Id::new(("value_filter", id)))
+    let modal = theme::modal(egui::Id::unique(("value_filter", id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(420.0);
@@ -1392,7 +1400,7 @@ pub(super) fn value_dialog(ctx: &egui::Context, tab: &mut Tab) -> Option<GridEve
     let changed = ve.value() != ve.original;
     let can_save = ve.editable && changed && !(ve.json_column && check.as_ref().is_some_and(Result::is_err));
     let (mut save, mut close) = (false, false);
-    let modal = theme::modal(egui::Id::new(("value_editor", id)))
+    let modal = theme::modal(egui::Id::unique(("value_editor", id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width((screen.width() * 0.7).clamp(480.0, 1100.0));
@@ -1433,10 +1441,10 @@ pub(super) fn value_dialog(ctx: &egui::Context, tab: &mut Tab) -> Option<GridEve
                 }
             });
             ui.add_space(4.0);
-            let cache = egui::Id::new(("value_editor_galley", id));
+            let cache = egui::Id::unique(("value_editor_galley", id));
             let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
                 // A big document is colored once, not on every frame.
-                let key = egui::Id::new((buf.as_str(), wrap.to_bits(), json, theme::is_light()));
+                let key = egui::Id::unique((buf.as_str(), wrap.to_bits(), json, theme::is_light()));
                 if let Some((k, g)) =
                     ui.data(|d| d.get_temp::<(egui::Id, std::sync::Arc<egui::Galley>)>(cache))
                     && k == key
@@ -1450,7 +1458,7 @@ pub(super) fn value_dialog(ctx: &egui::Context, tab: &mut Tab) -> Option<GridEve
                     egui::text::LayoutJob::simple(buf.as_str().to_string(), font, t.foreground, wrap)
                 };
                 job.wrap.max_width = wrap;
-                let g = paragraphs::layout(ui, egui::Id::new(("value_editor_paragraphs", id)), job);
+                let g = paragraphs::layout(ui, egui::Id::unique(("value_editor_paragraphs", id)), job);
                 ui.data_mut(|d| d.insert_temp(cache, (key, g.clone())));
                 g
             };
@@ -1599,7 +1607,7 @@ pub(super) fn fk_dialog(ctx: &egui::Context, tab: &mut Tab, s: &Session) -> Opti
     let p = tab.fk_picker.as_mut()?;
     let t = theme::tokens();
     let mut chosen: Option<String> = None;
-    let modal = theme::modal(egui::Id::new(("fk_picker", id)))
+    let modal = theme::modal(egui::Id::unique(("fk_picker", id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(520.0);

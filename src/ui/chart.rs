@@ -117,7 +117,9 @@ pub fn chart(
                         }
                         ui.selectable_value(value, i, RichText::new(c).monospace());
                     }
-                });
+                })
+                .response
+                .named(label);
         };
         pick(ui, "chart_x", "label", &mut spec.x, false);
         pick(ui, "chart_y", "value", &mut spec.y, true);

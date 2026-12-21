@@ -1,5 +1,6 @@
 //! "Compare with the pinned one": the editor's current result against the pinned one, row by row.
 
+use crate::ui::theme::A11y;
 use std::sync::Arc;
 
 use super::*;
@@ -68,6 +69,7 @@ pub(super) fn diff_view(
                         }
                     })
                     .response
+                    .named("Key column")
                     .on_hover_text(
                         "The column that identifies the row in both results (e.g. the primary key)",
                     );
@@ -143,8 +145,8 @@ fn cached_diff(
     res: &QueryResult,
     key: Option<&str>,
 ) -> Arc<ResultDiff> {
-    let slot = egui::Id::new(("result_diff", tab_id));
-    let stamp = egui::Id::new((
+    let slot = egui::Id::unique(("result_diff", tab_id));
+    let stamp = egui::Id::unique((
         p.at,
         p.result.rows.len(),
         res.elapsed,

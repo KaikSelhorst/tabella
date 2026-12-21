@@ -1,5 +1,6 @@
 //! "Import CSV" dialog: pick the file, check the preview, map file columns to table columns.
 
+use crate::ui::theme::A11y;
 use eframe::egui::{self, Align, Layout, RichText, TextEdit};
 
 use super::{icon, theme};
@@ -24,7 +25,7 @@ pub fn import_form(
 ) -> Option<ImportAction> {
     let t = theme::tokens();
     let mut action = None;
-    let modal = theme::modal(egui::Id::new(("import_form", tab_id)))
+    let modal = theme::modal(egui::Id::unique(("import_form", tab_id)))
         .frame(theme::modal_frame(16))
         .show(ctx, |ui| {
             ui.set_width(720.0);
@@ -101,7 +102,12 @@ pub fn import_form(
                                                 for c in columns {
                                                     ui.selectable_value(target, Some(c.clone()), c);
                                                 }
-                                            });
+                                            })
+                                            .response
+                                            .named(&format!(
+                                                "Target for {}",
+                                                pv.headers.get(i).map_or("", String::as_str)
+                                            ));
                                     }
                                     ui.end_row();
                                     for row in &pv.rows {

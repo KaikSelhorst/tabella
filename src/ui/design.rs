@@ -177,9 +177,15 @@ fn columns(ui: &mut egui::Ui, tab_id: u64, d: &mut Design) {
             ui.end_row();
             for (i, c) in d.columns.iter_mut().enumerate() {
                 let live = !c.dropped;
+                let col = if c.name.is_empty() {
+                    "new column".to_string()
+                } else {
+                    c.name.clone()
+                };
                 // The primary key of an existing table isn't changed here (it needs the
                 // constraint's name and usually a migration plan).
                 ui.add_enabled(live && !existing, egui::Checkbox::without_text(&mut c.pk))
+                    .named(&format!("Primary key: {col}"))
                     .on_disabled_hover_text("An existing table's primary key isn't changed here");
                 let mono = egui::FontId::monospace(12.5);
                 // Fixed sizes: inside a grid a text field otherwise shrinks to the column's
@@ -215,7 +221,8 @@ fn columns(ui: &mut egui::Ui, tab_id: u64, d: &mut Design) {
                         .tip("Common types");
                     });
                 });
-                ui.add_enabled(live && !c.pk, egui::Checkbox::without_text(&mut c.nullable));
+                ui.add_enabled(live && !c.pk, egui::Checkbox::without_text(&mut c.nullable))
+                    .named(&format!("Nullable: {col}"));
                 ui.add_enabled_ui(live, |ui| {
                     ui.add_sized(
                         [DEFAULT_W, 22.0],

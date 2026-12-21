@@ -221,14 +221,15 @@ pub fn apply(ctx: &egui::Context) {
     v.menu_corner_radius = radius;
     v.extreme_bg_color = t.sidebar; // text inputs, code editor
     v.faint_bg_color = t.card;
-    v.code_bg_color = t.card;
+    v.code.bg_color = t.card;
     v.hyperlink_color = t.info;
     v.warn_fg_color = t.warning;
     v.error_fg_color = t.destructive;
     v.selection.bg_fill = t.selection;
     v.selection.stroke = Stroke::new(1.0, t.ring);
     v.text_cursor.stroke = Stroke::new(2.0, t.accent_text);
-    v.striped = false;
+    v.grid.striped = false;
+    v.table.striped = false;
 
     // Controls are quiet outlined boxes; only the primary action uses lime.
     let w = &mut v.widgets;
@@ -512,7 +513,7 @@ pub fn tab_drag_ghost(ui: &egui::Ui, label: &egui::Response, glyph: &str, text: 
     let Some(pos) = ui.ctx().pointer_interact_pos() else {
         return;
     };
-    egui::Area::new(egui::Id::new("tab_drag_ghost"))
+    egui::Area::new(egui::Id::unique("tab_drag_ghost"))
         .order(egui::Order::Tooltip)
         .fixed_pos(pos + egui::vec2(8.0, 6.0))
         .interactable(false)

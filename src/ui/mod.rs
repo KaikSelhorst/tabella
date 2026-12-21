@@ -60,7 +60,7 @@ impl App {
             return;
         }
         let t = theme::tokens();
-        egui::Area::new(egui::Id::new("fps"))
+        egui::Area::new(egui::Id::unique("fps"))
             .anchor(egui::Align2::LEFT_BOTTOM, [8.0, -4.0])
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
@@ -176,7 +176,7 @@ impl App {
 /// frameless buttons (most icon buttons) have none, so Tab would move an invisible cursor
 /// (WCAG 2.4.7). Shown once Tab is used and hidden again by a click, like `:focus-visible`.
 fn focus_ring(ctx: &egui::Context) {
-    let id = egui::Id::new("focus_visible");
+    let id = egui::Id::unique("focus_visible");
     let (tab, click) = ctx.input(|i| (i.key_pressed(egui::Key::Tab), i.pointer.any_pressed()));
     let mut visible = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
     if tab {
@@ -192,7 +192,7 @@ fn focus_ring(ctx: &egui::Context) {
         return;
     };
     // Above everything, modals included: the focus can be in one.
-    let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("focus_ring"));
+    let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("focus_ring"));
     ctx.layer_painter(layer).rect_stroke(
         r.interact_rect.expand(1.0),
         theme::RADIUS,
@@ -328,7 +328,7 @@ impl App {
         };
         let sql = crate::sql::table_action(s.cfg.kind, &p.schema, &p.table, p.action, &p.input);
         let (mut go, mut cancel) = (false, false);
-        let modal = theme::modal(egui::Id::new("table_action"))
+        let modal = theme::modal(egui::Id::unique("table_action"))
             .frame(theme::modal_frame(16))
             .show(ctx, |ui| {
                 ui.set_width(460.0);
@@ -421,7 +421,7 @@ impl App {
             ),
             _ => None,
         };
-        let modal = theme::modal(egui::Id::new("path_prompt"))
+        let modal = theme::modal(egui::Id::unique("path_prompt"))
             .frame(theme::modal_frame(16))
             .show(ctx, |ui| {
                 ui.set_width(480.0);
@@ -520,7 +520,7 @@ impl App {
         }
         let t = theme::tokens();
         let mut choice = None;
-        let modal = theme::modal(egui::Id::new("quit_tx"))
+        let modal = theme::modal(egui::Id::unique("quit_tx"))
             .frame(theme::modal_frame(16))
             .show(ctx, |ui| {
                 ui.set_width(420.0);
@@ -575,7 +575,7 @@ impl App {
     fn unsaved_edits_prompt(&mut self, ctx: &egui::Context, tabs: &str) {
         let t = theme::tokens();
         let mut choice = None;
-        let modal = theme::modal(egui::Id::new("quit_edits"))
+        let modal = theme::modal(egui::Id::unique("quit_edits"))
             .frame(theme::modal_frame(16))
             .show(ctx, |ui| {
                 ui.set_width(420.0);
@@ -855,7 +855,7 @@ mod layout_tests {
                 fake_app(&cc.egui_ctx)
             });
         let width = |h: &Harness<'_, crate::app::App>| {
-            egui::containers::panel::PanelState::load(&h.ctx, egui::Id::new("side")).map(|p| p.size().x)
+            egui::containers::panel::PanelState::load(&h.ctx, egui::Id::unique("side")).map(|p| p.size().x)
         };
         harness.run_steps(3);
         let first = width(&harness);
@@ -1010,7 +1010,7 @@ mod a11y {
         let mut harness = harness();
         let visible = |h: &Harness<'_, crate::app::App>| {
             h.ctx
-                .data(|d| d.get_temp::<bool>(egui::Id::new("focus_visible")))
+                .data(|d| d.get_temp::<bool>(egui::Id::unique("focus_visible")))
                 .unwrap_or(false)
         };
         assert!(!visible(&harness));

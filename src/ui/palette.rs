@@ -489,7 +489,7 @@ impl App {
     }
 
     pub fn palette_ui(&mut self, ctx: &egui::Context) {
-        let cache_id = egui::Id::new("palette_results");
+        let cache_id = egui::Id::unique("palette_results");
         if let Some(Dialog::Palette(p)) = &mut self.dialog
             && !p.started
         {
@@ -520,7 +520,7 @@ impl App {
         };
         p.selected = p.selected.min(matches.len().saturating_sub(1));
         let frame = theme::modal_frame(8);
-        let id = egui::Id::new("palette");
+        let id = egui::Id::unique("palette");
         // Near the top, like editor command palettes, so results grow downward.
         let area = egui::Modal::default_area(id).anchor(egui::Align2::CENTER_TOP, [0.0, 72.0]);
         let modal = theme::modal(id).area(area).frame(frame).show(ctx, |ui| {
