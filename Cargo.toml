@@ -1,6 +1,6 @@
 [package]
 name = "tabella"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 # What the dependencies ask for (egui 0.38 needs 1.95); checked by CI.
 rust-version = "1.95"
